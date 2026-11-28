@@ -152,13 +152,15 @@ next deliberate managed app setup. After app configuration, the installer uses a
 shared file lock, verifies asset hashes and refuses to overwrite owner-edited CLI
 source. It writes `~/.local/share/bayleaf/cli/bayleaf.mjs` (0700) and symlinks
 `/usr/local/bin/bayleaf` when writable, otherwise `bayleaf` beside the existing
-PATH-resolved Node executable, only when its directory is same-UID, writable and
-not group/world-writable. That normal PATH location is intended for terminals,
-hosted agent children, not just a launcher-specific PATH. Occupied paths
+PATH-resolved Node executable if its directory is same-UID, writable and not
+group/world-writable. Fresh Daytona v2 images can use `~/.local/bin` when it is
+already on PATH: the installer creates it if absent and requires a same-UID,
+writable, searchable directory that is neither a symlink nor group/world-writable.
+These PATH locations serve terminals and hosted agent children. Occupied paths
 or lack of write permission fail with `cli_path_conflict`/`cli_path_unavailable`,
 not sudo, an implicit lifecycle operation or a false successful install.
-Adam's live Linux image qualified the Node-directory fallback; other images and
-app-only setups remain qualification gates. No PATH or shell-profile edits occur.
+The Node-directory fallback was qualified on the earlier Daytona image. No PATH
+or shell-profile edits occur.
 Desktop's Toolbox-managed activation does not run this installer.
 
 ### Credential and handle custody

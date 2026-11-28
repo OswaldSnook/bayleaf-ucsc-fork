@@ -135,12 +135,42 @@ class InstallerTests(unittest.TestCase):
                 m.configure_agent()
             self.assertEqual(m.read('config/opencode/opencode.json'), config)
 
-    def test_cli_path_falls_back_only_to_owned_safe_node_directory(self):
+    def test_cli_path_uses_owned_node_directory(self):
         node_bin = self.root / 'node-bin'
         node_bin.mkdir(mode=0o755)
-        with patch.object(m.os, 'access', side_effect=lambda p, mode: p == node_bin), patch.object(m.shutil, 'which', return_value=str(node_bin / 'node')):
+        with patch.object(m.os, 'access', side_effect=lambda p, mode: p == node_bin), \
+                patch.object(m.shutil, 'which', return_value=str(node_bin / 'node')), \
+                patch.dict(os.environ, {'PATH': str(node_bin)}):
             self.assertEqual(m.platform_cli_link(), node_bin / 'bayleaf')
             node_bin.chmod(0o777)
+            with self.assertRaisesRegex(m.Failure, 'cli_path_unavailable'):
+                m.platform_cli_link()
+
+    def test_cli_installs_into_new_v2_home_bin(self):
+        home = self.root / 'home'
+        home.mkdir()
+        directory = home / '.local/bin'
+        root_bin = self.root / 'usr-local-bin'
+        root_bin.mkdir()
+        real_path = m.Path
+
+        def path(value):
+            return real_path(str(value).replace('/usr/local/bin', str(root_bin), 1))
+
+        access = os.access
+        source = '#!/usr/bin/env node\n// synthetic CLI'
+        m.atomic('cli-assets.json', {'bayleaf.mjs': source, 'sha256': hashlib.sha256(source.encode()).hexdigest(),
+                                    'SKILL.md': 'short orientation'})
+        with patch.object(m, 'Path', side_effect=path), \
+                patch.object(m.os, 'access', side_effect=lambda p, mode: p != root_bin and access(p, mode)), \
+                patch.object(m.shutil, 'which', return_value='/usr/local/bin/node'), \
+                patch.dict(os.environ, {'PATH': f'{directory}:/usr/local/bin'}):
+            m.Path.home.return_value = home
+            m.install_platform_cli()
+            m.install_platform_cli()
+            self.assertEqual((directory / 'bayleaf').read_text(), source)
+            self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+            directory.chmod(0o777)
             with self.assertRaisesRegex(m.Failure, 'cli_path_unavailable'):
                 m.platform_cli_link()
 

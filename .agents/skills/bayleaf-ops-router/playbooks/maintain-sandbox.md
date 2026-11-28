@@ -65,6 +65,17 @@ config, and deployment. There is no npm publication workflow for the plugin.
    For application releases without an API digest, pin the publisher's checksum;
    never relax verification. Each service declares its own memory floor; shrinking
    sandboxes is a separate, measured change.
+   For image or provisioning changes, qualify a fresh-image managed app launch
+   as well as reuse of an existing machine. Reused installs can mask missing
+   PATH directories or changes to ownership of system binaries.
+   If a v2 download reports `release_verification_failed`, check TLS from the
+   affected guest before changing artifact pins. For a certificate-chain error,
+   compare the issuer CA fingerprint presented on multiple HTTPS connections
+   with the provider-installed `/etc/rlp/ca.pem`. When approved to interrupt
+   the affected sandbox, try a full Daytona stop/start with disk preservation:
+   pause/resume can retain the mismatch. Recheck guest HTTPS using the
+   provider-installed bundle and retry the app. Keep certificate and artifact
+   verification enabled.
 
 ## Publish and deploy
 

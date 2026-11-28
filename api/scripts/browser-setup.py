@@ -911,14 +911,23 @@ def platform_cli_link():
     primary = Path('/usr/local/bin/bayleaf')
     if primary.exists() or primary.is_symlink() or os.access(primary.parent, os.W_OK):
         return primary
-    # The Daytona image's root-owned /usr/local/bin is not writable. Its
-    # existing user-owned Node bin is already on normal application PATH.
+    # Older images can have a user-owned Node directory on application PATH.
     node = shutil.which('node')
     if node:
         directory = Path(node).parent
         st = directory.stat()
         if st.st_uid == os.getuid() and not st.st_mode & 0o022 and os.access(directory, os.W_OK):
             return directory / 'bayleaf'
+    # Fresh Daytona v2 images put ~/.local/bin on PATH but may not create it.
+    directory = Path.home() / '.local/bin'
+    if str(directory) in os.get_exec_path() and not directory.is_symlink():
+        try:
+            directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            st = directory.stat()
+            if st.st_uid == os.getuid() and not st.st_mode & 0o022 and os.access(directory, os.W_OK | os.X_OK):
+                return directory / 'bayleaf'
+        except OSError:
+            pass
     raise Failure('cli_path_unavailable')
 
 
@@ -945,8 +954,7 @@ def install_platform_cli():
         manifest.write_text(assets['sha256']); manifest.chmod(0o600)
         # Harness configuration registers this once, replacing managed recipes.
         (target / 'SKILL.md').write_text(assets['SKILL.md'])
-        # /usr/local/bin is in normal terminal and managed application PATHs.
-        # No sudo or shell invocation: fail honestly if this image cannot write it.
+        # Preserve an owner-provided command at the chosen PATH location.
         if link.is_symlink() and link.readlink() == dest:
             return
         if link.exists() or link.is_symlink():

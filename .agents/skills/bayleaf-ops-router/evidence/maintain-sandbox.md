@@ -1,5 +1,11 @@
 # Run evidence: maintain-sandbox
 
+- 2026-11-28 Pacific recovery: approved pause/resume of Adam's sandbox left the TLS mismatch in place. Full Daytona stop/start preserved the disk and restored verified HTTPS to BayLeaf, BayLeaf API and npm; the deployed installer verified and extracted the actual 2.4.1 package in a temporary directory on the recovered guest, and the binary reported 2.4.1. Adam reported that both ttyd and OpenCode Web worked after recovery.
+
+- 2026-11-28 Pacific follow-up: ttyd reached managed `ready` and Adam used the terminal. OpenCode Web failed at `installing_opencode` with `release_verification_failed`; the same pinned npm artifact and SHA-512 were available from the host. TLS in the guest failed across npm, GitHub and BayLeaf: the runner CA presented by Daytona differed from the one installed in the guest.
+
+- 2026-11-28 Pacific: Adam's first freshly provisioned Daytona v2 sandbox installed ttyd but failed before launch (`cli_path_unavailable`): Node lives in root-owned `/usr/local/bin` and the image puts a missing `~/.local/bin` on PATH. The shared installer candidate installed and ran the real CLI twice in an isolated home on that guest; 37 installer and 39 synthetic lifecycle checks passed. API Worker `d2070e4f-5d00-4131-b0b3-980188387f45` active at 100%, public API and Sandboxes readback passed. Signed-in launch and terminal WebSocket remain unverified.
+
 Dated record of past runs of [`maintain-sandbox.md`](../playbooks/maintain-sandbox.md), newest first unless noted.
 Consult for diagnosis; current procedure lives in the linked file.
 
