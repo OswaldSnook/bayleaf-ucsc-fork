@@ -1,0 +1,49 @@
+(* ehbp_q1q2_strong.pv: strong secrecy (observational equivalence) of the
+   prompt, end to end, against the credential-holding relay.
+   Run: proverif -lib ehbp ehbp_q1q2_strong.pv
+
+   Two worlds differ only in the prompt an honest client seals: m0 or m1, both
+   PUBLIC. The relay knows both candidates, holds tk, and can query the enclave
+   with m0 and m1 itself to learn answer(m0, _) and answer(m1, _). If it could
+   decrypt either the request or the response of the honest exchange, or
+   correlate the honest ciphertexts with its own sessions, it would tell the
+   worlds apart. Same Client/Enclave as ehbp_main.pv minus the ghost table
+   and events (diff-equivalence does not need them). *)
+
+free tk: bitstring.
+free m0, m1: bitstring.
+
+(* An answer reveals what it is about. Without this, answer(m0, s) and
+   answer(m1, s) are opaque symbols the attacker cannot tell apart, and this
+   file would test request secrecy only: a mutation that removes the export
+   secret from the response KDF still passed. With it, reading the response
+   distinguishes the worlds, so the equivalence covers Q2 as well. *)
+reduc forall m: bitstring, s: bitstring; topic(answer(m, s)) = m.
+
+let Client(pkS: G, m: bitstring) =
+  new skE: exponent;
+  let enc = exp(g, skE) in
+  let ss = req_ss(exp(pkS, skE), enc, pkS) in
+  out(c, (enc, aenc(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), m)));
+  in(c, (rn: bitstring, rbody: bitstring));
+  let prk = resp_prk(ss, enc, rn) in
+  let rc = adec(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), rbody) in
+  (* The client then acts on the answer in a way the relay can see happen
+     (success vs failure is observable); it does not publish rc. *)
+  out(c, seq0).
+
+let Enclave(skS: exponent, pkS: G) =
+  in(c, (cred: bitstring, enc: G, body: bitstring));
+  if cred = tk then
+  let ss = req_ss(exp(enc, skS), enc, pkS) in
+  let m = adec(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), body) in
+  new s: bitstring;
+  new rn: bitstring;
+  let prk = resp_prk(ss, enc, rn) in
+  out(c, (rn, aenc(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), answer(m, s)))).
+
+process
+  new skS: exponent;
+  let pkS = exp(g, skS) in
+  out(c, pkS);
+  ( (!Client(pkS, choice[m0, m1])) | (!Enclave(skS, pkS)) )

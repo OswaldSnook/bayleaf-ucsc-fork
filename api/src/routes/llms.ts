@@ -934,6 +934,13 @@ precedence over the remote one. To remove Sealed and stop loading the plugin, lo
 ${bt}https://api.bayleaf.dev/sealed${bt}. To also remove Tinfoil's local prompt-cache namespace
 secret, delete ${bt}~/.tinfoil/user_cache_secret${bt}.
 
+That secret matters: BayLeaf holds the Tinfoil credential your requests use, and without a
+secret only you know, a credential holder could test whether a guessed prompt prefix is in
+your prompt cache. BayLeaf's remote config never sets one. Never use a cache secret BayLeaf
+supplies, and if you write your own EHBP client, put a random ${bt}user_cache_secret${bt} in
+each sealed request body. Encryption protects content, not delivery: BayLeaf can still
+replay, truncate, or withhold an exchange and sees sizes, timing and the model used.
+
 For other OpenAI-compatible clients, BayLeaf also provides an experimental local proxy.
 It binds only to localhost, verifies the enclave before opening its listener, and fails
 the request rather than falling back to plaintext if attestation or EHBP fails:
@@ -981,7 +988,8 @@ ${fence}
 
 Sealed model IDs are bare (for example ${bt}${sealedModel}${bt}), because the dedicated
 ${bt}/sealed${bt} route already selects Tinfoil and the model field is inside the encrypted
-body. BayLeaf cannot inspect or rewrite it.
+body. BayLeaf cannot rewrite it, though Tinfoil's plaintext usage header tells BayLeaf
+which model ran.
 
 ` : ''}---
 

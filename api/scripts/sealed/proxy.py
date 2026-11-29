@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tinfoil>=0.15.0", "httpx"]
+# dependencies = ["tinfoil>=0.15.0,<0.16", "httpx"]
 # ///
 """Local, fail-closed OpenAI-compatible transport for BayLeaf Sealed.
 

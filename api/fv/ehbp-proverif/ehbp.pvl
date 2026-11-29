@@ -1,0 +1,70 @@
+(* ehbp.pvl: shared symbolic primitives for the EHBP models.
+   Load with: proverif -lib ehbp <model>.pv
+
+   Spec: tinfoilsh/encrypted-http-body-protocol SPEC.md at commit
+   69b1f780b52f769b9bbce80bb6e1335804f87a2b (2026-11-19).
+
+   Everything here is symbolic (Dolev-Yao): hashes and KDFs are free
+   constructors with no inverse, so they behave as random oracles; AEAD is a
+   constructor with a matching destructor that fails on the wrong key or
+   nonce. No probabilities, no length leakage, no algebraic weaknesses. *)
+
+(* The network. In every model the relay (BayLeaf) IS this channel: it reads,
+   drops, replays, reorders and injects anything, and it can originate its own
+   sessions because it knows pkS and the bearer credential. *)
+free c: channel.
+
+(* ---------- Diffie-Hellman (X25519 in DHKEM, RFC 9180 section 4.1) ---------- *)
+type G.
+type exponent.
+const g: G [data].
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+
+(* ---------- HPKE Base mode, collapsed to its observable outputs ----------
+   SetupBaseS(pkS, info): skE fresh, enc = g^skE,
+     shared_secret = ExtractAndExpand(DH(skE, pkS), enc || pkS)   (DHKEM)
+     key, base_nonce, exporter_secret = KeySchedule(shared_secret, info)
+   We keep the KEM context (enc, pkS) inside the hash, which is what makes the
+   request key and the response secret depend on enc. *)
+fun kem_ss(G, G, G): bitstring.            (* dh, enc, pkS -> shared_secret *)
+fun ks_key(bitstring, bitstring): bitstring.    (* shared_secret, info -> AEAD key *)
+fun ks_nonce(bitstring, bitstring): bitstring.  (* shared_secret, info -> base_nonce *)
+fun ks_exp(bitstring, bitstring): bitstring.    (* shared_secret, info -> exporter_secret *)
+fun hpke_export(bitstring, bitstring): bitstring. (* Export(exporter_secret, label), Nk = 32 *)
+
+(* ---------- Response key schedule, SPEC.md 4.4.1 (OHTTP-style) ----------
+   salt = enc || response_nonce  (PUBLIC: enc is a request header, the nonce a
+   response header). prk = Extract(salt, secret). The salt is an argument the
+   attacker can supply; only the secret argument protects anything. *)
+fun hkdf_extract(G, bitstring, bitstring): bitstring.  (* enc, response_nonce, secret *)
+fun hkdf_expand(bitstring, bitstring): bitstring.      (* prk, label *)
+
+(* ---------- AEAD (AES-256-GCM, empty AAD) ----------
+   Chunk i uses nonce base_nonce XOR i (SPEC 4.4.1 step 5; HPKE sequence for
+   requests). Abstracted as a constructor xor_seq(base, i): distinct i give
+   distinct nonces, which is all the symbolic model needs. *)
+fun xor_seq(bitstring, bitstring): bitstring.
+fun aenc(bitstring, bitstring, bitstring): bitstring.   (* key, nonce, plaintext *)
+reduc forall k: bitstring, n: bitstring, m: bitstring;
+  adec(k, n, aenc(k, n, m)) = m.
+
+(* ---------- Labels (public constants) ---------- *)
+const ehbp_request: bitstring.   (* HPKE info, SPEC 4.4.1 *)
+const ehbp_response: bitstring.  (* export label, SPEC 4.4.1 step 1 *)
+const lbl_key: bitstring.        (* "key" *)
+const lbl_nonce: bitstring.      (* "nonce" *)
+const seq0: bitstring.           (* first non-empty chunk *)
+const seq1: bitstring.           (* second non-empty chunk *)
+
+(* ---------- The application behind the enclave (Tinfoil inference) ----------
+   answer(prompt, s): the model's completion, s the enclave's sampling
+   randomness. Private: the attacker cannot run the model itself, so the only
+   way to obtain answer(...) is to ask the enclave. The attacker CAN ask the
+   enclave about any prompt it knows (its own sessions). *)
+fun answer(bitstring, bitstring): bitstring [private].
+
+(* ---------- Helpers shared by client and enclave ---------- *)
+letfun req_ss(dh: G, enc: G, pkS: G) = kem_ss(dh, enc, pkS).
+letfun resp_prk(ss: bitstring, enc: G, rn: bitstring) =
+  hkdf_extract(enc, rn, hpke_export(ks_exp(ss, ehbp_request), ehbp_response)).

@@ -246,7 +246,7 @@ so it shares no path or middleware with the plaintext proxy.
 |----------|--------|-------------|
 | `/sealed/health` | GET | Kill-switch state and upstream attestation reachability. Carries no user content. |
 | `/sealed/attestation` | GET, POST | Relay of the signed Tinfoil attestation bundle. Both verbs are required: the client re-verifies with POST after an enclave key rotation. |
-| `/sealed/models` | GET | Sealed catalog with **bare** model IDs (no prefix), because the `model` field lives inside the encrypted body and cannot be rewritten by the relay. |
+| `/sealed/models` | GET | Sealed catalog with **bare** model IDs (no prefix), because the `model` field lives inside the encrypted body and cannot be rewritten by the relay. (BayLeaf can still read which model ran from Tinfoil's plaintext usage header.) |
 | `/sealed/v1/*` | POST | EHBP ciphertext relay. POST only; anything else is 405. |
 
 The client verifies a hardware attestation and encrypts the request body to the enclave's HPKE key (EHBP, RFC 9180 HPKE at the application layer, independent of TLS) before those bytes reach BayLeaf. BayLeaf substitutes a server-side provider credential, meters the request, and relays the ciphertext without parsing it. **There is no plaintext fallback:** a request missing a valid `Ehbp-Encapsulated-Key` is rejected with 400 rather than served over a readable path. A generic OpenAI-compatible client is therefore not sufficient; see `https://api.bayleaf.dev/llms.txt` for the supported client setup.

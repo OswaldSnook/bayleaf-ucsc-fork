@@ -53,8 +53,12 @@ BayLeaf":
 > required to read it. Plaintext requests are rejected rather than downgraded.
 
 Metadata is explicitly **not** covered. BayLeaf still sees caller identity,
-timing, byte sizes, request counts, and (non-streaming) token usage. Say both
-halves.
+timing, byte sizes, request counts, and (non-streaming) token usage. It can
+also, without any key, replay a sealed request and choose which response to
+deliver, truncate a response at a chunk boundary, and rewrite unsealed
+headers and status (EHBP §7.5). The content claim assumes Tinfoil keeps no
+per-credential state that a later request can read back, since BayLeaf holds
+the credentials (issue #182). Say both halves.
 
 
 ## First-party telemetry integration
@@ -405,12 +409,16 @@ POST     /sealed/v1/*          EHBP ciphertext relay. POST only. Includes decisi
 
 1. `SEALED_ENABLED` must equal `"true"`; anything else 503s the whole lane,
    `/sealed/health` included.
-2. **`/sealed/v1/*` is POST-only, and this is cryptographic, not stylistic.** A
-   bodyless request has no encrypted body, and per the EHBP spec the encrypted
-   body is what implicitly authenticates the encapsulated key. Without it an
-   intermediary — us — could substitute its own key and read the enclave's
-   *reply*. Allowing `GET` here would hand the relay the exact capability the
-   lane exists to deny it. The catalog lives at `/sealed/models` for this reason.
+2. **`/sealed/v1/*` is POST-only, as defense in depth.** Older EHBP text let a
+   bodyless request carry a key and get an encrypted reply that a relay could
+   hijack; current EHBP (§5.1, §5.2, §7.4) answers bodyless requests in
+   plaintext with no key, so a GET here would just be a plaintext enclave
+   reply on a lane that promises none. The catalog lives at `/sealed/models`.
+   Note the stronger adversary: BayLeaf holds every user's `tk_` and can
+   originate its own EHBP sessions, so key substitution was never its best
+   attack. Confidentiality against that adversary rests on EHBP plus upstream
+   statelessness per credential; see the comment block in `sealed.ts`, the
+   ProVerif model in `fv/ehbp-proverif/`, and issue #182.
 3. `Ehbp-Encapsulated-Key` required, strict `^[0-9a-f]{64}$`. Its absence means
    the body is not encrypted; rejecting is what makes "no plaintext fallback"
    operational rather than aspirational.

@@ -380,7 +380,14 @@ Use only endpoints you trust and are authorized to send that data to.
   route is designed to make the content inaccessible to BayLeaf, Tinfoil, and
   their infrastructure operators. Tinfoil receives operational metadata
   including the user's email, request timing, model, and token counts; see its
-  [privacy policy](https://tinfoil.sh/privacy).
+  [privacy policy](https://tinfoil.sh/privacy). Encryption protects content,
+  not delivery: because BayLeaf relays the traffic and holds the Tinfoil
+  credential used for it, BayLeaf could still replay, cut short, or withhold
+  a Sealed exchange, and observes message sizes and timing. The content
+  guarantee also depends on Tinfoil's attested service keeping no
+  per-account content that a later request could read back; BayLeaf checks
+  this against Tinfoil's published enclave source (see
+  [issue #182](https://github.com/bayleaf-ucsc/bayleaf/issues/182)).
 - [DigitalOcean](https://www.digitalocean.com/): hosts BayLeaf Chat (the Open
   WebUI application and its encrypted PostgreSQL database).
 - [Cloudflare](https://www.cloudflare.com/): hosts BayLeaf API (the Worker and

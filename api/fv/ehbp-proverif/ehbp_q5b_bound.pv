@@ -1,0 +1,65 @@
+(* ehbp_q5b_bound.pv: the SPEC 7.4 mitigation for Q5.
+   Run: proverif -lib ehbp ehbp_q5b_bound.pv
+
+   Same stateful application as ehbp_q5_stateful.pv, but retrieval is
+   authorised by a request-specific proof INSIDE the sealed body ("bind
+   authorization to the request", SPEC 7.4), not by the bearer header alone.
+   Here the proof is a fresh handle rid that the enclave returns only inside
+   the sealed response. The bearer credential is still public. *)
+
+free tk: bitstring.
+const op_complete: bitstring.
+const op_retrieve: bitstring.
+fun req(bitstring, bitstring): bitstring [data].
+fun resp(bitstring, bitstring): bitstring [data].   (* (answer, rid) *)
+
+table stored(bitstring, bitstring, bitstring).      (* credential, rid, answer *)
+
+let Client(pkS: G) =
+  new msec: bitstring;
+  new skE: exponent;
+  let enc = exp(g, skE) in
+  let ss = req_ss(exp(pkS, skE), enc, pkS) in
+  out(c, (enc, aenc(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), req(op_complete, msec))));
+  in(c, (rn: bitstring, rbody: bitstring));
+  let prk = resp_prk(ss, enc, rn) in
+  let resp(rc, ridc) = adec(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), rbody) in
+  (* later, the client itself retrieves the stored answer in a new session *)
+  new skE2: exponent;
+  let enc2 = exp(g, skE2) in
+  let ss2 = req_ss(exp(pkS, skE2), enc2, pkS) in
+  out(c, (enc2, aenc(ks_key(ss2, ehbp_request), xor_seq(ks_nonce(ss2, ehbp_request), seq0), req(op_retrieve, ridc))));
+  in(c, (rn2: bitstring, rbody2: bitstring));
+  let prk2 = resp_prk(ss2, enc2, rn2) in
+  let resp(rc2, rid2) = adec(hkdf_expand(prk2, lbl_key), xor_seq(hkdf_expand(prk2, lbl_nonce), seq0), rbody2) in
+  0.
+
+let Seal(ss: bitstring, enc: G, x: bitstring) =
+  new rn: bitstring;
+  let prk = resp_prk(ss, enc, rn) in
+  out(c, (rn, aenc(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), x))).
+
+let Enclave(skS: exponent, pkS: G) =
+  in(c, (cred: bitstring, enc: G, body: bitstring));
+  if cred = tk then
+  let ss = req_ss(exp(enc, skS), enc, pkS) in
+  let req(op, arg) = adec(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), body) in
+  if op = op_complete then
+    (new s: bitstring;
+     new rid: bitstring;
+     let r = answer(arg, s) in
+     insert stored(cred, rid, r);
+     Seal(ss, enc, resp(r, rid)))
+  else if op = op_retrieve then
+    (get stored(=cred, =arg, r2) in Seal(ss, enc, resp(r2, arg))).
+
+(* Q5b: response secrecy restored, both for the first answer and the retrieved one. *)
+query secret rc.
+query secret rc2.
+query secret ridc.
+
+process
+  new skS: exponent;
+  let pkS = exp(g, skS) in
+  out(c, pkS);
+  ( (!Client(pkS)) | (!Enclave(skS, pkS)) )

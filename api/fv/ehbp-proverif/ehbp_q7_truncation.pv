@@ -1,0 +1,69 @@
+(* ehbp_q7_truncation.pv: a two-chunk response, SPEC 4.3 and 7.5.
+   Run: proverif -lib ehbp ehbp_q7_truncation.pv
+
+   The response is two AEAD chunks with sequence numbers 0 and 1 (nonce
+   base XOR i, SPEC 4.4.1 step 5). End of message is end of HTTP body, so the
+   client accepts a body that ends after any authenticated chunk (SPEC 5.3
+   requires at least one). Wire body is modelled as one(c0) or two(c0, c1);
+   these are [data] so the relay can take them apart and rebuild them. *)
+
+free tk: bitstring.
+fun one(bitstring): bitstring [data].
+fun two(bitstring, bitstring): bitstring [data].
+fun msg1(bitstring): bitstring [data].
+fun msg2(bitstring, bitstring): bitstring [data].
+fun answer2(bitstring, bitstring): bitstring [private].   (* second half of the completion *)
+
+event ClientAccept(G, bitstring, bitstring, bitstring).
+event EnclaveResponded(G, bitstring, bitstring, bitstring).
+
+let Client(pkS: G) =
+  new msec: bitstring;
+  new skE: exponent;
+  let enc = exp(g, skE) in
+  let ss = req_ss(exp(pkS, skE), enc, pkS) in
+  out(c, (enc, aenc(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), msec)));
+  in(c, (rn: bitstring, rbody: bitstring));
+  let prk = resp_prk(ss, enc, rn) in
+  let k = hkdf_expand(prk, lbl_key) in
+  let n = hkdf_expand(prk, lbl_nonce) in
+  let one(x0) = rbody in
+    (let r0 = adec(k, xor_seq(n, seq0), x0) in
+     event ClientAccept(enc, msec, rn, msg1(r0)))
+  else let two(x0, x1) = rbody in
+    (let r0 = adec(k, xor_seq(n, seq0), x0) in
+     let r1 = adec(k, xor_seq(n, seq1), x1) in
+     event ClientAccept(enc, msec, rn, msg2(r0, r1))).
+
+let Enclave(skS: exponent, pkS: G) =
+  in(c, (cred: bitstring, enc: G, body: bitstring));
+  if cred = tk then
+  let ss = req_ss(exp(enc, skS), enc, pkS) in
+  let m = adec(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), body) in
+  new s: bitstring;
+  new rn: bitstring;
+  let prk = resp_prk(ss, enc, rn) in
+  let k = hkdf_expand(prk, lbl_key) in
+  let n = hkdf_expand(prk, lbl_nonce) in
+  let r0 = answer(m, s) in
+  let r1 = answer2(m, s) in
+  event EnclaveResponded(enc, m, rn, msg2(r0, r1));
+  out(c, (rn, two(aenc(k, xor_seq(n, seq0), r0), aenc(k, xor_seq(n, seq1), r1)))).
+
+(* Q7: the client accepts only whole messages the enclave sent. EXPECTED FALSE. *)
+query e: G, m: bitstring, rn: bitstring, x: bitstring;
+  event(ClientAccept(e, m, rn, x)) ==> event(EnclaveResponded(e, m, rn, x)).
+
+(* Q7p: what the client accepts is an authentic PREFIX (r1 existential). *)
+query e: G, m: bitstring, rn: bitstring, r0: bitstring, r1: bitstring;
+  event(ClientAccept(e, m, rn, msg1(r0))) ==> event(EnclaveResponded(e, m, rn, msg2(r0, r1))).
+
+(* Q7o: chunks cannot be reordered or swapped: a two-chunk acceptance is exact. *)
+query e: G, m: bitstring, rn: bitstring, r0: bitstring, r1: bitstring;
+  event(ClientAccept(e, m, rn, msg2(r0, r1))) ==> event(EnclaveResponded(e, m, rn, msg2(r0, r1))).
+
+process
+  new skS: exponent;
+  let pkS = exp(g, skS) in
+  out(c, pkS);
+  ( (!Client(pkS)) | (!Enclave(skS, pkS)) )

@@ -1,0 +1,44 @@
+(* ehbp_q6_bodyless_old.pv: the OLD-spec bodyless lane that sealed.ts
+   invariant 2 (L43, L88-L99) guards against.
+   Run: proverif -lib ehbp ehbp_q6_bodyless_old.pv
+
+   Old behaviour, as quoted in sealed.ts L91-L94: a bodyless request (GET)
+   could carry Ehbp-Encapsulated-Key and receive an encrypted response; with
+   no sealed body, nothing authenticates enc. The current spec (5.1, 5.2,
+   7.4) removes this: bodyless requests carry no key and get plaintext
+   responses, and a server receiving a key must obtain >= 1 byte of
+   plaintext before deriving response keys (see Enclave in ehbp_main.pv,
+   where adec must succeed). *)
+
+free tk: bitstring.                 (* public: the relay holds it *)
+const path_resource: bitstring.     (* e.g. GET /v1/responses/{id}: cleartext URL *)
+(* What the API returns for a credential and a path. Private: only the
+   enclave can produce it. *)
+fun lookup(bitstring, bitstring): bitstring [private].
+
+let Client(pkS: G) =
+  new skE: exponent;
+  let enc = exp(g, skE) in
+  let ss = req_ss(exp(pkS, skE), enc, pkS) in
+  out(c, (path_resource, enc));          (* no body *)
+  in(c, (rn: bitstring, rbody: bitstring));
+  let prk = resp_prk(ss, enc, rn) in
+  let rc = adec(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), rbody) in
+  0.
+
+let Enclave(skS: exponent, pkS: G) =
+  in(c, (cred: bitstring, path: bitstring, enc: G));
+  if cred = tk then
+  let ss = req_ss(exp(enc, skS), enc, pkS) in   (* no body to open: enc unauthenticated *)
+  new rn: bitstring;
+  let prk = resp_prk(ss, enc, rn) in
+  out(c, (rn, aenc(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), lookup(cred, path)))).
+
+(* Q6: secrecy of what the client accepted as an encrypted response. EXPECTED FALSE. *)
+query secret rc.
+
+process
+  new skS: exponent;
+  let pkS = exp(g, skS) in
+  out(c, pkS);
+  ( (!Client(pkS)) | (!Enclave(skS, pkS)) )

@@ -78,34 +78,64 @@
  * `Ehbp-Response-Nonce` is a SALT, not a key, which is why relaying it in a
  * cleartext header is safe.
  *
- * Now the hinge. We are an ACTIVE intermediary, so ask whether we could
- * substitute our own encapsulated key and read the enclave's reply to us. For a
- * request WITH an encrypted body: no. The body was sealed to a context derived
- * from the client's key, so swapping the key makes the body undecryptable and
- * the enclave rejects it. The body cryptographically binds the key, which the
- * EHBP spec calls "implicit authentication of the encapsulated key."
+ * The adversary to reason about is not a network attacker bound by this file.
+ * It is BayLeaf itself at full power: an operator who can deploy any revision,
+ * holds every user's `tk_` credential (and the Campus Pass pool key), and so
+ * can replay, truncate, reroute, rewrite headers, and ORIGINATE its own EHBP
+ * sessions to the enclave as any user. EHBP's spec (§7.4) says this directly:
+ * "An intermediary with access to a bearer header can initiate its own
+ * exchange using that credential." Code in this file constrains an honest
+ * BayLeaf; the confidentiality argument has to survive a dishonest one.
  *
- * For a BODYLESS request that binding does not exist, and the substitution
- * works. Quoting the spec directly:
+ * It does, for content in transit. A request body with an encrypted body is
+ * sealed to a context derived from the client's ephemeral key; swapping the key
+ * makes the body undecryptable, and the response key derives from that same
+ * context. A session BayLeaf originates is its own session, and reads nothing
+ * of the user's. A symbolic model (ProVerif, `api/fv/ehbp-proverif/`, issue
+ * #182) proves request and response secrecy, strong secrecy of the prompt,
+ * and response agreement against exactly this credential-holding relay.
  *
- *   "Requests without a body (GET, HEAD, DELETE, OPTIONS) cannot have encrypted
- *    responses. The encrypted request body provides implicit authentication of
- *    the encapsulated key: without it, a man-in-the-middle could substitute
- *    their own key."
+ * Invariant 2 (POST-only) remains, as defense in depth rather than as the
+ * hinge it was once described as. Older EHBP text let a bodyless request
+ * carry an encapsulated key and receive an encrypted response, which a relay
+ * could exploit; current EHBP (§5.1, §5.2, §7.4, checked at spec commit
+ * 69b1f78) sends bodyless requests in plaintext with no key, requires the
+ * server to authenticate at least one plaintext byte before deriving response
+ * keys, and makes clients fail any 1xx/2xx without an authenticated chunk. The
+ * ProVerif model of the old behavior shows that a credential-holding relay
+ * never needed key substitution anyway: it can just send its own request. Keep
+ * the catalog at `/sealed/models` and do not add GET here, because a bodyless
+ * reply on this path would be plaintext from the enclave.
  *
- * That is why invariant 2 exists and why the model catalog is a separate
- * endpoint rather than a GET on this route. Allowing a bodyless request through
- * `/sealed/v1/*` would hand this relay the one capability the lane exists to
- * deny it. Do not "helpfully" add GET support here.
+ * The real confidentiality CONDITION is upstream statelessness. Because
+ * BayLeaf can open sessions as any user, anything Tinfoil retains per
+ * credential and returns to a later request (stored responses, conversations,
+ * files) would be readable by BayLeaf without ever learning the prompt. The
+ * ProVerif state-keeping variant shows exactly that attack. A source audit of
+ * the attested router (tinfoilsh/confidential-model-router, issue #182) found
+ * no such retrieval API; it found one piece of per-credential state, the
+ * inference engine's prefix cache, whose namespace is derived from the bearer
+ * credential. A credential holder shares that namespace and can confirm a
+ * GUESSED prompt prefix, by timing and, more precisely, through the cached
+ * prompt-token count in the plaintext usage header. Clients close this by
+ * sending `user_cache_secret` inside the sealed body, which the router mixes
+ * into the namespace. The clients BayLeaf documents (opencode-tinfoil 0.3.x on
+ * tinfoil-js 1.x, tinfoil-python 0.15.x) inject a persisted random secret;
+ * raw EHBP clients and some newer SDK modes do not, and Campus Pass callers
+ * without one share a namespace. Never accept a cache secret chosen by
+ * BayLeaf. Audited against the attested router v0.0.179 (commit 0f12701);
+ * re-check whenever the attested router changes.
  *
- * What remains possible for a malicious BayLeaf is to originate its OWN EHBP
- * session and read those replies. But it cannot recover the user's prompt to
- * ask anything meaningful, so that is forgery and cost abuse, not a
- * confidentiality break of user data.
- *
- * What BayLeaf sees regardless: headers, timing, byte sizes, request counts,
- * caller identity, and the upstream token-usage header. Content, no. Metadata,
- * yes. Say both.
+ * What BayLeaf can still do without any key (EHBP §7.5), and must say:
+ *   - replay a sealed request (each delivery is accepted and billed to the
+ *     user's key) and choose which of the resulting responses to deliver;
+ *   - truncate a response at a chunk boundary, leaving a valid shorter message;
+ *   - rewrite method, path, headers and status, none of which is sealed;
+ *   - observe chunk sizes and timing, which for one-chunk-per-token streaming
+ *     reveals token lengths;
+ *   - drop, delay or reorder exchanges.
+ * And it sees caller identity, request counts, and the upstream usage header.
+ * Content, no. Influence over delivery and metadata, yes. Say both.
  *
  * ─────────────────────────────────────────────────────────────────────────────
  * DEFERRED SCOPE
@@ -155,7 +185,12 @@ const ENCLAVE_URL_HEADER = 'X-Tinfoil-Enclave-Url';
 /** Opt in to header/trailer usage accounting so we can meter without decrypting. */
 const REQUEST_USAGE_METRICS = 'X-Tinfoil-Request-Usage-Metrics';
 
-/** Upstream usage report: `prompt=<n>,completion=<n>,total=<n>`. */
+/**
+ * Upstream usage report, plaintext to the relay: token counts (including
+ * cached prompt tokens), the model name, and in newer revisions cost. The model
+ * field is encrypted in the request, so BayLeaf cannot REWRITE it, but this
+ * header lets BayLeaf READ which model ran (issue #182).
+ */
 const USAGE_METRICS = 'X-Tinfoil-Usage-Metrics';
 
 /** Both EHBP headers are lowercase hex of a fixed length. */

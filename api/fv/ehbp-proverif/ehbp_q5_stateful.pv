@@ -1,0 +1,61 @@
+(* ehbp_q5_stateful.pv: the "statelessness assumption" of issue #182.
+   Run: proverif -lib ehbp ehbp_q5_stateful.pv
+
+   Identical EHBP to ehbp_main.pv. The only change is the APPLICATION behind
+   the enclave: it keeps per-credential state, like a stateful API (stored
+   responses, conversation history, files) reachable by a later request that
+   carries the same bearer header. SPEC 7.4: "An intermediary with access to a
+   bearer header can initiate its own exchange using that credential if the
+   application authorizes from the header alone."
+
+   BayLeaf substitutes ONE upstream credential per user (sealed.ts ~L604-L624),
+   so "same credential" means "same BayLeaf user", and BayLeaf holds it. *)
+
+free tk: bitstring.                 (* public: the relay holds it *)
+const op_complete: bitstring.       (* e.g. POST /v1/chat/completions *)
+const op_retrieve: bitstring.       (* e.g. POST /v1/responses/{id} (sealed, non-empty body) *)
+fun req(bitstring, bitstring): bitstring [data].   (* sealed body = (operation, prompt) *)
+
+table stored(bitstring, bitstring).   (* credential -> stored response *)
+
+event ClientAccept(G, bitstring, bitstring).
+
+let Client(pkS: G) =
+  new msec: bitstring;
+  new skE: exponent;
+  let enc = exp(g, skE) in
+  let ss = req_ss(exp(pkS, skE), enc, pkS) in
+  out(c, (enc, aenc(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), req(op_complete, msec))));
+  in(c, (rn: bitstring, rbody: bitstring));
+  let prk = resp_prk(ss, enc, rn) in
+  let rc = adec(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), rbody) in
+  event ClientAccept(enc, msec, rc).
+
+let Seal(ss: bitstring, enc: G, r: bitstring) =
+  new rn: bitstring;
+  let prk = resp_prk(ss, enc, rn) in
+  out(c, (rn, aenc(hkdf_expand(prk, lbl_key), xor_seq(hkdf_expand(prk, lbl_nonce), seq0), r))).
+
+let Enclave(skS: exponent, pkS: G) =
+  in(c, (cred: bitstring, enc: G, body: bitstring));
+  if cred = tk then
+  let ss = req_ss(exp(enc, skS), enc, pkS) in
+  let req(op, m) = adec(ks_key(ss, ehbp_request), xor_seq(ks_nonce(ss, ehbp_request), seq0), body) in
+  if op = op_complete then
+    (new s: bitstring;
+     let r = answer(m, s) in
+     insert stored(cred, r);          (* <- the per-credential state *)
+     Seal(ss, enc, r))
+  else if op = op_retrieve then
+    (get stored(=cred, r2) in Seal(ss, enc, r2)).
+
+(* Q5: response secrecy, same query as Q2 in ehbp_main.pv. EXPECTED FALSE.
+   (Prompt secrecy is not queried: here answer() is opaque, so `secret msec`
+   would hold, but a real completion usually reveals what was asked.) *)
+query secret rc.
+
+process
+  new skS: exponent;
+  let pkS = exp(g, skS) in
+  out(c, pkS);
+  ( (!Client(pkS)) | (!Enclave(skS, pkS)) )
