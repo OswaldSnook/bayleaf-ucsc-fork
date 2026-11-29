@@ -268,7 +268,7 @@ lint can check.
 
 ### Cross borders
 - **issue-and-revoke-key** ?: a user issues a key (from the API dashboard, or by approving a terminal claim in a browser), understands what it grants, and knows what revoking it breaks. (api:claim-without-pasting, api:revoke-and-reissue, api:revoke-says-what-breaks)
-- **credential-scope-before-handing** ?: before giving a credential to an app, agent or class, its holder sees what it can do, for how long, and on whose allowance. (api:narrow-token-for-others, rooms:app-token-least-power, sandbox:app-folder-grant-bounded)
+- **credential-scope-before-handing** ?: before giving a credential to an app, agent or class, its holder sees what it can do, for how long, and on whose allowance, including the choice between one shared token on the hander's allowance and a prefilled token link each person redeems on their own. (api:narrow-token-for-others, rooms:app-token-least-power, sandbox:app-folder-grant-bounded)
 - **chat-to-desktop** ?: a user moves from Chat to the desktop, installs OpenChamber, points it at the API, and opens a project folder. (chat:onward-when-outgrown, api:one-command-desktop; GETTING-STARTED "Desktop Apps")
 - **choose-sealed-knowingly** ?: on the API and the desktop, a user chooses Sealed over plaintext for sensitive work and can tell they did. (In Pouch there is no plaintext lane; its choice is between trust roots.) (api:sealed-is-a-separate-choice, api:sealed-both-halves-stated)
 - **egress-approved-and-recorded** ?: in → out of the pouch: every egress is approved, and the transcript records what left. Browser evidence covers web search only. (pouch:D10, pouch:TM7)
@@ -276,7 +276,7 @@ lint can check.
 - **personal-endpoint-crossing** ?: bringing one's own model endpoint into a hosted surface leaves the platform's inference promise, and the surface says so. (chat:personal-endpoint-border)
 - **weights-without-third-party** ?: open-weight model files can be fetched from campus infrastructure without contacting a third party. (api:weights-from-campus-mirror)
 - **direct-integration-own-credentials** ?: a local agent reaches Canvas or Google Workspace directly with the user's own credentials and no BayLeaf copy. (api:direct-integration-setup; DIRECT-INTEGRATIONS.md)
-- **borders-named-consistently** gap: at each crossing, the surface names the border in shared terms. Today one sandbox is "sandbox", "workspace", "machine" and "compute", its states "sleep", "pause" and "stopped"; the API mixes "Standard", "plaintext" and "OpenRouter lane"; Chat uses Open WebUI's words. A platform vocabulary (as pouch/LANGUAGE.md is for Pouch) comes first.
+- **borders-named-consistently** gap: at each crossing, the surface names the border in shared terms. Today one sandbox is "sandbox", "workspace", "machine" and "compute", its states "sleep", "pause" and "stopped"; the API mixes "Standard", "plaintext" and "OpenRouter lane"; Chat uses Open WebUI's words. The platform vocabulary is [LANGUAGE.md](LANGUAGE.md) (proposed); its Borders table is what a test for this story checks against.
 
 ### Shape
 - **steer-with-agents-md** ?: a Grad builder writes AGENTS.md and skills that steer an agent, and keeps the project in git. (sandbox:instructions-travel-to-desktop; GETTING-STARTED)
@@ -386,9 +386,9 @@ the right test after the surface under it were rewritten.
   written down?
 - Where does the off-map terrain enter the tests: comparison stories ("why not
   just use the vendor app?") with honest answers?
-- Should one shared vocabulary file (like pouch/LANGUAGE.md) cover the whole
-  platform, starting with the border names in section 4? The first mapping pass
-  says yes (see **borders-named-consistently**).
+- The shared vocabulary now exists as [LANGUAGE.md](LANGUAGE.md) (proposed,
+  2026-11-28). When it is adopted, the border names in section 4 should be
+  rewritten in its words.
 - Is agent-only management of Inboxes (and largely Rooms) a sufficiency choice?
   If so, record it; if not, it is **manage-without-agent**.
 - Separating procedure from dated evidence across `*/AGENTS.md`, `TESTING.md`,

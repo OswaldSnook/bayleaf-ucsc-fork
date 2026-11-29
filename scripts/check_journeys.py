@@ -4,7 +4,7 @@
 Each map defines stories as bullets beginning `- **slug**` (Pouch also keeps frozen
 positional IDs such as `- D10 ok:`). A citation is `<prefix>:<id>` anywhere in a
 map. The check fails on citations of a defined prefix whose id is not defined, and
-on slugs defined twice in one map. Run from the repository root:
+on slugs defined twice in one map. Files in CITING are checked for citations only. Run from the repository root:
 
     python3 scripts/check_journeys.py
 """
@@ -21,6 +21,8 @@ MAPS = {
     "rooms": "rooms/JOURNEYS.md",
     "pouch": "pouch/JOURNEYS.md",
 }
+# Other files that cite stories but define none.
+CITING = ["LANGUAGE.md"]
 SLUG = re.compile(r"^\s*- (?:~~)?\*\*([a-z0-9][a-z0-9-]*)\*\*", re.M)
 POSITIONAL = re.compile(r"^\s*- ([A-Z]{1,3}[0-9]+[a-z]?) ", re.M)
 CITE = re.compile(r"\b(" + "|".join(MAPS) + r"):([A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]|[A-Za-z0-9])")
@@ -35,7 +37,7 @@ def main() -> int:
         for dup in sorted({s for s in slugs if slugs.count(s) > 1}):
             problems.append(f"{rel}: slug defined twice: {dup}")
         defined[prefix] = set(slugs) | set(POSITIONAL.findall(text))
-    for prefix, rel in MAPS.items():
+    for rel in [*MAPS.values(), *CITING]:
         for n, line in enumerate((root / rel).read_text().splitlines(), 1):
             for cprefix, cid in CITE.findall(line):
                 if cid not in defined[cprefix]:
