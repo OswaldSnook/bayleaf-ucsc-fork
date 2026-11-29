@@ -640,6 +640,16 @@ BayLeaf Chat as its *hosted platform* example: provisioning, deletion, previews
 and retention live outside Lathe. Its model-facing wording follows the shared
 lifecycle vocabulary (running / paused / stopped / deleted; a sandbox *wakes*),
 as in [`../LANGUAGE.md`](../LANGUAGE.md).
+
+**Pending upgrade: Lathe 2.2.0** (upstream rndmcnlly/lathe#135, not yet deployed;
+production still runs 2.1.2 per [`evidence/lathe-upgrades.md`](evidence/lathe-upgrades.md),
+issue [#178](https://github.com/bayleaf-ucsc/bayleaf/issues/178)). Three changes
+will matter here: public previews require the person's confirmation in an Open
+WebUI dialog (see "Accepted risk" below); `bash` runs as a plain `bash -c`, with
+no hidden `set -e` or `pipefail`; and a new `allow_computer_use` admin valve
+(default on) offers or withdraws the desktop and browser tools. Until the
+upgrade, everything else in this section describes 2.1.2.
+
 `expose` requires an explicit
 `private` or `public` policy and accepts
 an optional untrusted hostname tag, which BayLeaf ignores. Private is the
@@ -654,14 +664,14 @@ changes, so an upgrade does not by itself require an app restart.
 
 Python sessions are owned by a supervisor inside the sandbox, keyed by
 deployment, caller, conversation, and sandbox. Worker-local caches do not
-select interpreter identity. Stop/restart or timeout loses Python memory, not saved
+select interpreter identity. A stop or interpreter timeout loses Python memory, not saved
 workspace files. Session journals and bounded code/output records live under
 `/home/daytona/.local/share/lathe/python`; completed records expire on later
 submissions after at least 24 hours. Uncertain execution must not be blindly
 replayed. This does not establish live multi-worker OWUI qualification.
 
-Completed bash logs and exit evidence are kept for 24 hours, or until sandbox
-stop/restart. Search results and text previews are bounded. The first-call snapshot
+Completed bash logs and exit evidence are kept for 24 hours, or until the
+sandbox stops. Search results and text previews are bounded. The first-call snapshot
 includes discovered skill names, descriptions and paths; full skill bodies still
 require `read(path)`. Background completion notices are sandbox-owned and claimed
 by a later tool result in the originating chat: nothing wakes an idle chat. Browser
@@ -679,7 +689,7 @@ Values remain in Chat tool arguments, and applications can reflect them.
 `interpret`, `onboard`, `expose`, `pause`, `stop` — executing against per-user sandbox VMs
 ([Daytona](https://www.daytona.io/)) with transparent lifecycle management. Each
 user gets a single persistent sandbox identified by email. BayLeaf provisions
-it; Lathe discovers it and resumes it across conversations. The Chat provider
+it; Lathe discovers it and wakes it across conversations. The Chat provider
 key has read/write sandbox scope only; deletion belongs to BayLeaf's API and
 dashboard, which also revoke sandbox credentials and verify deletion. Lathe's
 `destroy` is disabled by admin valve (below).
@@ -751,6 +761,15 @@ commands can expose a terminal or desktop through any `http:<port>` or an
 outbound tunnel. The real boundary is what the user puts in the sandbox: do not
 log in to accounts there that you would not hand to a stranger with the URL.
 
+> **Rewrite at the 2.2.0 upgrade.** This section describes 2.1.2, which is what
+> production runs. From Lathe 2.2.0, `expose(..., access="public")` proceeds
+> only after the person confirms an Open WebUI dialog (who can use the URL, for
+> how long, any injected header names), and refuses where no dialog is
+> available; private previews are unchanged. The model will then no longer
+> choose public access alone, so the accepted risk, its rationale and
+> `chat:preview-private-by-default` need revising when the upgrade lands, not
+> before.
+
 The gateway supports WebSockets, service workers on fresh nonce origins, and
 server-managed application cookies. JavaScript-managed original cookie names
 are not supported. Browser caches can outlive the server-side grant. A 1-GiB
@@ -780,6 +799,7 @@ committed, selected non-secret overrides may be tracked):
 - `sandbox_missing_message` — Custom message returned to the agent when no sandbox exists and auto-create is off (empty falls back to a generic message)
 - `allow_sandbox_destroy` — Allow deletion through Lathe after confirmation (default: `true`; `false` on BayLeaf)
 - `sandbox_destroy_disabled_message` — Guidance appended when Lathe deletion is disabled (BayLeaf points to Delete Sandbox at `https://api.bayleaf.dev/dashboard#sandbox`)
+- `allow_computer_use`: **arrives with 2.2.0 (pending; absent from 2.1.2)**. Offers the shared desktop and browser (`peek`, `poke`, `expose("vnc")`); off makes them refuse and shrinks their descriptions without a reinstall (default: `true`; BayLeaf's value is undecided, see #178: the desktop idles near 450 MB in a 2 GiB sandbox)
 
 **Provisioning and deletion policy.** Live Lathe has `auto_create_sandbox=false`
 and `allow_sandbox_destroy=false`.
@@ -1014,7 +1034,7 @@ Slides are scope-ready in the capability registry but have no handlers yet.
 Several tools require API keys configured as "valves" in the OWUI admin panel.
 These are **never** committed to this repo:
 
-- `lathe`: `daytona_api_key`, `daytona_api_url`, `daytona_proxy_url`, `deployment_label`, `idle_pause_minutes`, `max_run_minutes`, `cpu_cores`, `memory_gib`, `disk_max_gib`, `sandbox_image`, `sandbox_region`, `foreground_timeout_seconds`, `auto_create_sandbox`, `sandbox_missing_message`, `allow_sandbox_destroy`, `sandbox_destroy_disabled_message`, `sandbox_create_overrides`, `preview_wrapper_url`, `preview_wrapper_key`, `preview_expiry_seconds`, `onboarding_instructions`, `handbook_url`
+- `lathe`: `daytona_api_key`, `daytona_api_url`, `daytona_proxy_url`, `deployment_label`, `idle_pause_minutes`, `max_run_minutes`, `cpu_cores`, `memory_gib`, `disk_max_gib`, `sandbox_image`, `sandbox_region`, `foreground_timeout_seconds`, `auto_create_sandbox`, `sandbox_missing_message`, `allow_sandbox_destroy`, `sandbox_destroy_disabled_message`, `sandbox_create_overrides`, `preview_wrapper_url`, `preview_wrapper_key`, `preview_expiry_seconds`, `onboarding_instructions`, `handbook_url` (2.1.2 as deployed; 2.2.0 adds `allow_computer_use`, pending upgrade)
 - `gws_toolkit` — `google_client_id`, `google_client_secret`, `base_url`, `enabled_capabilities`
 - `web_context_toolkit` — `tavily_api_key`, `search_depth`, `include_answer`, `max_results`, `extract_depth`
 - `help_toolkit` — `INVITE_SIGNING_KEY` (optional; falls back to `WEBUI_SECRET_KEY` if empty)
