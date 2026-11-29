@@ -271,7 +271,8 @@ counts, never raw exception messages, URLs, response bodies, names, titles, or I
 
 - **Discovery must complete before file deletion**: unknown list envelopes,
   malformed required IDs/timestamps, inconsistent pagination totals, repeated
-  entries, and truncated reference discovery abort the run, rather than being
+  entries in any listing (paginated or not, including groups, knowledge bases
+  and per-KB files), and truncated reference discovery abort the run, rather than being
   treated as an empty reference set. A listed chat that cannot be fetched
   (including HTTP 404) also aborts the sweep. Concurrent removal can therefore
   defer cleanup until the next run. This is fail-closed enforcement, not a change
@@ -295,6 +296,10 @@ counts, never raw exception messages, URLs, response bodies, names, titles, or I
   records these in a `chat_file` table for permission checks, but the table
   is not exposed through the API and the files are not reachable through
   the UI. They are safe to delete.
+- **Dry-run orphan counts are conservative**: a dry run deletes no chats, so
+  its reference scan still sees chats it would have expired. Files referenced
+  only by those chats count as referenced, and `files_would_delete` can be
+  lower than what a live run deletes.
 - **Why pure-API**: consistent with the rest of the cleanup job's design;
   the retention service does not hold DB credentials and does not require
   database firewall exceptions. Trade-off: orphan detection cost scales
@@ -302,13 +307,17 @@ counts, never raw exception messages, URLs, response bodies, names, titles, or I
   run). At current scale (~500 chats) this completes in under two minutes.
 
 Offline transaction regressions exercise the import-safe `run_cleanup` runner
-with an explicit HTTP client (`httpx.MockTransport`), settings, and clock.
+with an explicit HTTP client (`httpx.MockTransport`), settings, and clock. A
+Hypothesis property generates small ground-truth inventories with at most one
+listing fault, served by a stateful fake OWUI, and checks that the job either
+deletes exactly what policy dictates or exits non-zero with no file or account
+deletes. Named pins keep each historical enumeration failure deterministic.
 Fresh-process CLI smoke tests cover side-effect-free import, help, missing
 credentials, and the `--live`/`DRY_RUN=true` guard. No live admin API or file
 storage access is used:
 
 ```bash
-uv run --offline --with httpx python -m unittest discover -s chat -p 'test_retention_cleanup.py' -v
+uv run --with httpx --with hypothesis python -m unittest discover -s chat -p 'test_retention_cleanup.py' -v
 ```
 
 The HTTP seam checks which DELETEs the job attempts, reference preservation,
