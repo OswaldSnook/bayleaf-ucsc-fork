@@ -24,6 +24,7 @@
     "test:sealed-models": "node scripts/test-sealed-models.mjs",
     "test:claim-curl": "node scripts/test-claim-curl.mjs",
     "test:campus-pass": "node scripts/test-campus-pass.mjs",
+    "test:ip": "node scripts/test-ip.mjs",
     "test:docs": "node scripts/test-docs.mjs",
     "test:hf": "node scripts/test-hf.mjs",
     "test:computer": "node scripts/test-computer.mjs",
@@ -66,6 +67,8 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260817.1",
     "esbuild": "^0.28.1",
+    "fast-check": "^4.11.0",
+    "ipaddr.js": "^2.5.0",
     "miniflare": "5.20260811.1-alpha",
     "typescript": "^5.7.0",
     "wrangler": "^4.123.0"

@@ -6,7 +6,13 @@ function ipv4(ip) {
   if (parts.length !== 4 || parts.some(p => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)) return null;
   return parts.reduce((n, p) => (n << 8n) | BigInt(p), 0n);
 }
-function address(ip) {
+/**
+ * Strictly parse an IPv4 or IPv6 literal into { value: BigInt, bits: 32|128 },
+ * or null when malformed. Shared with `bucketKey` (ip.ts) so rate-limit
+ * bucketing and campus membership cannot disagree about what an address is
+ * (issue #181).
+ */
+export function address(ip) {
   if (typeof ip !== 'string' || !ip) return null;
   if (!ip.includes(':')) {
     const value = ipv4(ip);

@@ -3,7 +3,7 @@
  */
 
 import type { Bindings } from '../types';
-import { campusAddressStatus } from './ipRanges.js';
+import { address, campusAddressStatus } from './ipRanges.js';
 
 /**
  * Get the client IP for authorization decisions (Campus Pass eligibility).
@@ -62,31 +62,24 @@ export function campusNetworkStatus(request: Request, env: Bindings): boolean | 
  * Bucket an IP address into a stable key for per-client rate limiting.
  *
  * IPv4: returned verbatim (one bucket per address).
+ * IPv4-mapped IPv6 (`::ffff:a.b.c.d` or `::ffff:xxxx:xxxx`): bucketed as the
+ * dotted IPv4 address, so a dual-stack client shares its IPv4 bucket.
  * IPv6: aggregated to /64 (the standard end-site allocation), so a single
  * device's randomized addresses within its /64 share one bucket. The bucket
- * key is the first four hextets joined with ":" (e.g. "2607:f5f0:0:0").
+ * key is the first four hextets, lowercase without leading zeros, joined
+ * with ":" (e.g. "2607:f5f0:0:0").
  *
- * Returns the input unchanged for malformed IPs; the caller is responsible
- * for not feeding garbage in.
+ * Returns the input unchanged for malformed IPs, and never throws. Parsing is
+ * shared with campus membership (`address` in ipRanges.js). The contract is
+ * pinned by property tests in scripts/test-ip.mjs (issue #181).
  */
 export function bucketKey(ip: string): string {
-  if (!ip.includes(':')) {
-    // IPv4: per address
-    return ip;
+  const parsed = address(ip);
+  if (!parsed) return ip;
+  if (parsed.bits === 32) return ip;
+  const { value } = parsed;
+  if (value >> 32n === 0xffffn) {
+    return [24n, 16n, 8n, 0n].map(s => ((value >> s) & 0xffn).toString()).join('.');
   }
-  // IPv6: expand and take the first 4 hextets (/64).
-  const doubleColonIndex = ip.indexOf('::');
-  let parts: string[];
-  if (doubleColonIndex !== -1) {
-    const before = ip.slice(0, doubleColonIndex).split(':').filter(p => p !== '');
-    const after = ip.slice(doubleColonIndex + 2).split(':').filter(p => p !== '');
-    const missing = 8 - before.length - after.length;
-    parts = [...before, ...Array(missing).fill('0'), ...after];
-  } else {
-    parts = ip.split(':');
-  }
-  if (parts.length < 4) return ip;
-  // Normalize each hextet by parsing and lower-casing for stable keying.
-  const prefix = parts.slice(0, 4).map(p => parseInt(p || '0', 16).toString(16));
-  return prefix.join(':');
+  return [112n, 96n, 80n, 64n].map(s => ((value >> s) & 0xffffn).toString(16)).join(':');
 }
