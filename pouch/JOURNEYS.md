@@ -6,6 +6,62 @@ A story map for design and testing. The backbone runs left to right as one visit
 column lists stories under it, marked **ok** (built and tested), **gap** (missing),
 or **?** (built, untested). Tests and design changes should cite story IDs.
 
+New Pouch stories should prefer permanent semantic slugs (as in the platform map, [../JOURNEYS.md](../JOURNEYS.md) section 6); existing positional IDs are frozen as they are, including the repeated ones (two each of D19, D20, D21 and I10), which citations disambiguate by section, as in `pouch:D19 (Analyst)`.
+
+## Place in the world
+
+Pouch nests in the platform map ([../JOURNEYS.md](../JOURNEYS.md)). Its distinctive offer is a coding agent whose files and history stay on the person's device, and whose every outward action is asked first.
+
+**Factions who come, and why.**
+- **Students** (Lab, Phone, Commuter): no account is needed for files and editor, Campus Pass costs nothing on campus, and a borrowed or flaky setting is planned for (private window, offline copy). Their fear of surveillance meets a surface that keeps nothing on BayLeaf's side.
+- **Researchers** (Interviewer, Desk): data under consent or IRB rules. Sealed sends only ciphertext, and transcription, PDF and DuckDB work run in the browser with no network.
+- **Staff** (Analyst): exports with unclear permission to upload. The raw data stays in the browser, and the result comes with the script that made it, so the work can be checked and handed on.
+- **Instructors** (Desk as a TA): multi-file work and reports, with the agent's actions visible and stoppable.
+- **Campus governance** (Auditor): the one surface whose strongest claims can be checked from devtools: a static page, one network peer, ciphertext bodies.
+- **Agents**: Pouch is the most agent-dense surface, and the one where agents act through files (`/task`, `/session`) that people also use.
+- **Organized critics** are not a target, but Pouch is evidence for their arguments in both directions: it shows that "who can read this" can be answered concretely, and it also states BayLeaf's privileged position (metadata, the deploy right, the key in the browser) rather than hiding it.
+
+**Literacy it demands and teaches.**
+
+| Dimension | Demands | Teaches, and where |
+|---|---|---|
+| L-use | little at first (A1, A5); multi-file work rewards decomposition | delegation: subagents, steering, follow-ups (D15, D25, S1–S5) |
+| L-judge | some: results are the model's, not the renderer's (UI1) | results with recipes (D19 (Analyst), DB4), missing data kept missing (UI2), build checks (T3) |
+| L-data | none to start | the egress sheet (D10, TM7), storage tags (T4), the shield popover (D20 composer), add-on sheets that say where bytes come from (TR1) |
+| L-env | rises fast for Desk: AGENTS.md, skills, terminal, namespaces | AGENTS.md and skills (D4), `/task` and `/session` as files (D19 (task files), CP1–CP8), per-task capability views (D20 (capability)) |
+| L-infra | none to start | three named trust roots (LANGUAGE.md), allowance and reset (A6), context size (D8c), add-on sizes and licenses (AO1, TR1), metadata BayLeaf still sees (README "What it does not protect") |
+| L-commons | none | weakly: seed archives (I10 (seeded workspace)) could carry course starter code; nothing in Pouch is shared with another person |
+
+**Borders** (platform map section 4).
+- *Owns:* in the pouch vs. leaving it (D10, D13, TM7). BayLeaf's machines vs. the user's machine, split three ways by trust root: BayLeaf Sealed, Transformers.js in the browser (F4), Localhost (LH1–LH12).
+- *Crosses:* on/off the campus network and keyless/keyed (A2–A4); signed out/in (A4); plaintext vs. Sealed (Sealed for model turns; the `bayleaf` command and Localhost are plaintext, and say so).
+- *Adds a position the platform vocabulary lacks:* history that is stored, but only on the device. Chat stores history on BayLeaf's side; the API stores none; Pouch stores it where only the device (and its other users and extensions) can read it.
+- *Refuses by policy:* BayLeaf vs. off-map. No third-party endpoint besides BayLeaf and loopback (LANGUAGE.md "Provider"); a person who wants another provider routes it through a loopback proxy they run.
+- *Does not cross:* private vs. shared. Nothing in Pouch reaches another person; the report viewer has no way out (HR4).
+
+**Trust roots and what is stored.** Three roots (LANGUAGE.md): BayLeaf (the Sealed relay and the account plane), the browser, and the user's machine. Stored in the browser: the Workspace in the origin-private file system, one IndexedDB database per session, preferences, the key and Localhost settings (not encrypted at rest), add-ons and the offline copy in Cache Storage. BayLeaf sees metadata: key or network address, timing, sizes, request counts and model. The static host sees request metadata (DEPLOYMENT.md). Approved egress to Sandboxes or Inboxes puts content on those surfaces, under their own storage terms.
+
+**Backbone to platform stories.**
+
+| Pouch section | Serves |
+|---|---|
+| 1. Arrive | journey:oncampus-no-setup (A2), journey:offcampus-way-in (A3), journey:arrive-on-phone (A1, A7), journey:arrive-accessibly (A1, D22), journey:allowance-visible (A6) |
+| 2. Trust | journey:storage-stated-truly (A5, T4), journey:claims-independently-verifiable (T1–T3), journey:can-say-where-prompt-went (T1, D20 composer, LH4) |
+| 3. Bring files in | journey:first-class-task, journey:export-to-checked-result (I1, I8) |
+| 4. Direct the agent | journey:steer-with-agents-md (D4), journey:egress-approved-and-recorded (D10, D13), journey:model-choice-for-reasons (D17), journey:explain-agent-behavior (S1–S5, CP3, CP7), journey:work-while-away (G16–G17, D14, only while the page is open) |
+| 5. Review | journey:verify-before-relying (R4, R7) |
+| 6. Take files out | journey:take-everything-out (O1–O4) |
+| 7. Leave | journey:borrowed-computer-no-trace (L3), journey:take-everything-out (L1, L2) |
+| 8. Work offline | no platform story yet (see Upward: work-survives-network-loss); journey:inference-to-own-machine (F4) |
+| 9. Localhost | journey:inference-to-own-machine (LH1–LH12), journey:swap-provider-keep-context (partly, through a loopback proxy) |
+| 10. Terminal, 11. Control plane | journey:explain-agent-behavior; Shape-stage work with no exact story (see Upward: delegated-work-visible) |
+| 12. HTML reports | journey:first-class-task; no story for sharing a report onward |
+| 13. PDFs, 14. Audio and video | journey:export-to-checked-result (loosely) |
+| 15. Add-ons | no platform story yet (see Upward: heavy-download-asked-first) |
+| 16. DuckDB | journey:export-to-checked-result (DB1–DB4), journey:verify-before-relying (DB4) |
+| 17. Transcription | no platform story yet (see Upward: recordings-stay-on-device) |
+| 18. UI blocks | journey:verify-before-relying (UI1, UI2) |
+
 ## People
 
 | Persona | Setting | What they need most |
@@ -18,6 +74,47 @@ or **?** (built, untested). Tests and design changes should cite story IDs.
 | **Analyst** – a staff member with an exported dataset | a messy export from another system (quoted CSV with commas and line breaks inside fields, nested JSON) | a correct transformation they can check, rerun and hand on, without uploading the raw data anywhere |
 | **Interviewer** – a researcher with recorded interviews under a consent or IRB protocol | own laptop (Chromium with WebGPU), recordings from a phone (m4a) and a video call (mp4), 30-60 minutes each | verbatim transcripts with timestamps, made without the audio leaving the computer; then help with the text, sending only what they choose |
 | **Agent** – the model inside Pouch | system prompt, four tools, a simulated shell | to know where files are and what the shell can do, and to get errors it can recover from |
+
+Each persona against the platform's factions and seed cast ([../JOURNEYS.md](../JOURNEYS.md) sections 2 and 5):
+
+| Persona | Faction | Seed persona | Literacy on arrival (notable) |
+|---|---|---|---|
+| Lab | Students | Lab | User in L-use, Newcomer in L-data |
+| Phone | Students | First-year by situation, but holding a claimed key, so past journey:issue-and-revoke-key; no seed fits exactly | User in L-use, Practitioner in L-infra (keys) |
+| Desk | Instructors (TA) or Researchers; grad students too | TA, Grad builder | Shaper in L-env |
+| Auditor | Campus governance; also Organized critics and Peer builders | Reviewer (and Peer builder) | Steward in L-data and L-infra, little L-use |
+| Commuter | Students | none: a situation (network) rather than a profile; Lab or First-year on a train | User in L-use |
+| Analyst | Staff | Analyst | User in L-use, cautious in L-data |
+| Interviewer | Researchers | Interviewer | Practitioner in L-data (IRB), User in L-use |
+| Agent | Agents | Agent, in three sizes: Transformers.js LFM3 (small, in the browser), Localhost 2B–27B, Sealed frontier open-weight | varies; L-env is its tools and namespace |
+
+## Entrances, returns and exits
+
+Motivated by factions and literacy; story citations are platform slugs.
+
+**Entrances.**
+- From off-map, with a file they will not upload to a vendor chatbot (Analyst, Interviewer): Practitioner in L-data, Newcomer elsewhere. journey:export-to-checked-result. Today the way in is word of mouth or the issue tracker: journey:heard-from-peers, journey:hear-by-name (no BayLeaf page links to Pouch; see Upward).
+- On campus, on a borrowed computer, between classes (Lab): Newcomer or User. journey:oncampus-no-setup, journey:borrowed-computer-no-trace.
+- From an API key (Phone, Desk): a person who has crossed journey:issue-and-revoke-key pastes or approves it (A4). Practitioner in L-infra.
+- From the desktop (Desk): a Shaper who keeps AGENTS.md and skills and wants the same habits in any browser. journey:steer-with-agents-md.
+- From landing, source or status (Auditor): Steward checking a claim. journey:claims-independently-verifiable, journey:what-it-is-and-isnt.
+- As an agent: from nothing but the system prompt and tools; its first steps are reading the tree and the skills (D6, AX notes).
+
+**Returns.**
+- The same export again next month (Analyst): rerun the saved script or `.sql` (D19 (Analyst), DB4), which needs the Workspace kept or the files brought back.
+- New recordings (Interviewer): transcription runs offline once installed (TR5).
+- A daily allowance that resets (A6): sufficiency shapes the rhythm of return.
+- A commute or a dead link (Commuter): the offline copy (F3) and offline work (F1, F2).
+- A watch the agent left (G16): work resumes when files land, but only while the page is open.
+- The Lab persona returns with nothing by design: continuity lives in the downloads they took (L3), not in the platform.
+
+**Exits.**
+- Take everything and erase: journey:take-everything-out, journey:borrowed-computer-no-trace (O1–O4, L1–L3).
+- To their own machine: Localhost first (journey:inference-to-own-machine), then a desktop agent with the same AGENTS.md and skills (journey:chat-to-desktop, journey:swap-provider-keep-context).
+- To the Sandbox, for work a browser cannot hold (I7, O6 gap): journey:work-while-away.
+- To Chat, for history across devices, knowingly trading on-device storage for BayLeaf-side storage: journey:history-difference-in-context.
+- To refusal, having seen exactly what would leave: journey:informed-refusal. Pouch also offers an exit inside itself: DuckDB, transcription and `run` from the terminal need no model at all (DB4, TM2).
+- To the commons, to report or request: journey:group-request-traceable (no in-page route found; see Upward).
 
 ## Backbone
 
@@ -299,3 +396,73 @@ Motivating journey (Analyst): *I have an export from another system. Show me how
 2. **Review and round trip:** I4, O3, O4, I5, L2 (R2, R3, R5 dropped 2026-10-29).
 3. **Trust and first visit:** T3, A5, L3.
 4. **Frame and allowance:** A6, A7, D8, D9.
+
+## Cross-surface journeys
+
+Handoffs between Pouch and other surfaces. Slugs under `chat:`, `api:`, `sandbox:`, `inbox:` and `rooms:` cite those maps (reconciled 2026-11-28; `python3 scripts/check_journeys.py` checks them).
+
+- **Landing → Pouch** (journey:hear-by-name, journey:what-it-is-and-isnt): no passage today; Pouch is reached by its address alone.
+- **API key → Pouch** (journey:issue-and-revoke-key; api:claim-without-pasting): a key made in the dashboard is pasted or approved on another device (A4). Pouch holds a full key, and rotating it cuts off the person's other clients (README "What it does not protect"): the handoff should say so where the key is entered.
+- **Campus network → Pouch** (journey:oncampus-no-setup, journey:offcampus-way-in; api:keyless-on-campus): A2 on campus; A3 off campus, which must point to the key route.
+- **Pouch → Sandbox and back** (journey:work-while-away; sandbox:download-results): D10 exec and files put/get, I7 pull, O6 sealed push (gap). Each transfer is approved; read-only requests still wake the VM (NEXT.md "API issues to file"), a cost the approval sheet does not state.
+- **Pouch → Inboxes** (journey:work-while-away; inbox:catch-up-after-return): D14 lists and reads; "new since last check" is a gap, and nothing runs while the page is closed.
+- **Pouch → web, through the API** (journey:egress-approved-and-recorded; api:web-context-on-one-key): D13, TM7; plaintext to BayLeaf and onward to the search provider and fetched sites.
+- **Pouch → Rooms** (journey:class-activity-by-link; rooms:class-in-one-call): none today. A report written in Pouch (HR1) is the kind of static page Rooms serves, but the viewer blocks all network by design (HR4), so a Rooms-backed page cannot be tried inside Pouch: the handoff is download, then publish elsewhere.
+- **Pouch ↔ Chat** (journey:history-difference-in-context; chat:chats-follow-me): moving a conversation between them is not built; the person carries files, not threads.
+- **Pouch → own machine → desktop** (journey:inference-to-own-machine, journey:chat-to-desktop, journey:swap-provider-keep-context): Localhost (section 9), a mounted read-write folder (I3, O5) and `/work/.agents/skills` share a layout with desktop agents; that a skill moves unchanged is untested (journey:shared-skill-works-unchanged).
+- **Pouch → HF gateway** (api:weights-from-campus-mirror): add-on weights (F4, TR1) come from BayLeaf's mirror, hash-checked; a quiet dependency, not a person's handoff.
+
+## Pins
+
+Existing tests and behaviors that look like pins of accidental prototype detail rather than needs. Label only: none is proposed for removal here, and the need behind each (in parentheses) should keep a test.
+
+- pin: A7 pane widths at 1280x800 (936px, 596px, the 50% default). (Need: chat stays readable with a panel open.)
+- pin: D11 bubble side, tint and grey tool pills by computed style. (Need: whose words are whose is clear.)
+- pin: D20 (composer) "after OpenChamber's" card layout and control placement. (Need: verbs and settings are reachable at 44px and 390px.)
+- pin: D21 (tray) chevron direction and one-second elapsed ticks.
+- pin: D22 the exact placeholder text; D12 revert wording such as "Other branch: N messages Pouch no longer sees". (Need: the syntax is discoverable; the revert says files stay.)
+- pin: D26 the specific bindings (Alt+Enter, Alt+Up). (Need: both send modes reachable by keyboard; IME composition never sends.)
+- pin: D16 and agent graphs numeric caps (three, then six at a time; 40 per scope; 8 per pair) and the handle numbering a2–a6 and strings such as "Ready." in G2. (Need: runaway graphs stop, with a stated reason.)
+- pin: continuity and motion FLIP keyframes and ghost animations (G10/G12 motion, D25–D27 motion); the subagent view's 44px bar at 45 probe points. (Need: what moved is followable; reduced motion is respected.)
+- pin: D18 limits (5 s, 64 MiB, 64 KiB) and bundle size deltas; TM2 history cap 200 and the 2,000-line cap; I10 (look) 8 images, 2000px and 4 MB; DB3 40 rows and 48 characters. (Need: limits exist, are stated, and refuse clearly.)
+- pin: CP6 just-bash 3.6's handling of a failed redirection (an upstream quirk). (Need: the agent learns which commands did not run.)
+- pin: D24 the re-queue for pi-durable's "still running" refusal (an engine race worked around). (Need: a send is never dropped silently.)
+- pin: F3 the cache named by the HTML's SHA-256. (Need: the offline copy is the verified build.)
+- pin: LH1 port hints for named servers; TM8 the `open` mode table and flags; UI blocks' use of OpenChamber's component names.
+
+## Upward
+
+*Merged into [../JOURNEYS.md](../JOURNEYS.md) on 2026-11-28; kept here as the record of what this map reported.*
+
+**(a) Platform stories Pouch should serve but does not, or serves only in part.**
+- journey:hear-by-name and the landing passage: landing, GETTING-STARTED, USE-CASES and PRIVACY do not mention Pouch (searched 2026-11-28). Pouch has no entrance from the rest of BayLeaf.
+- journey:storage-stated-truly: PRIVACY.md does not cover Pouch; its own account lives in README "What it does not protect" and DEPLOYMENT.md, which a newcomer will not read.
+- journey:arrive-accessibly: no conformance report for Pouch (politics/VPAT-*.md); keyboard, roles and 44px targets are checked story by story, not audited.
+- journey:shared-skill-works-unchanged: Pouch reads `/work/.agents/skills`, the desktop layout, but no test moves a desktop skill into Pouch unchanged.
+- journey:agent-that-teaches: no learning-oriented profile, prompt or bundled skill.
+- journey:work-while-away: watches and inbox checks work only while the page is open; D14's "new since last check" is a gap.
+- journey:choose-sealed-knowingly: Pouch offers no plaintext BayLeaf lane, so Sealed is not chosen against plaintext there; the real choice is between trust roots (BayLeaf, browser, own machine). The story should say which choice it means.
+- journey:participant-exposure-known: the egress sheet states who can see a payload, but sandbox and inbox approvals are untested in the browser (D10).
+- journey:group-request-traceable: no route from the page to issues or support was found in a quick search of the interface source.
+- journey:issue-and-revoke-key: Pouch cannot revoke a key, and a single full key per person means rotation cuts off other clients; narrower credentials are an API concern (README).
+
+**(b) Proposed new platform stories.**
+- **work-survives-network-loss** (Deepen; Commuter): when the network drops, files, editing and local tools keep working, nothing is lost, and the person knows exactly what needs the network. (pouch:F1–F3, LH7, TR5)
+- **recordings-stay-on-device** (First win, also Cross borders; Interviewer): sensitive audio or video is transcribed or processed without leaving the computer, and the person can tell it did not. (pouch:TR1–TR5)
+- **result-comes-with-recipe** (First win, also Deepen; Analyst, L-judge): a result arrives with the script that reproduces it, so it can be checked, rerun and handed on. (pouch:D19 (Analyst), DB1–DB4)
+- **heavy-download-asked-first** (Deepen; L-infra, sufficiency): anything large or licensed is fetched only after the person sees its size, source and license, and can remove it. (pouch:F4, AO1–AO5, TR1)
+- **delegated-work-visible** (Shape; Desk, Agents, L-env): a person can see, steer and stop every agent working on their behalf, and stopping means nothing more is sent. (pouch:D2, D15–D16, S1–S5, G6, D29, TM4, CP1)
+- **history-kept-only-by-me** (Trust; Students, Researchers): a person can keep working history that no one but their own device holds, and knows the device's limits (extensions, other users). (pouch:L1–L3, README "The device") Also a fourth storage position for the border list in section 4.
+- **person-acts-first** (Deepen; Agents, AX): when the person and an agent both want to act, the person's action wins and the agent is told why. (pouch:D28, TM11–TM14)
+
+**(c) Platform-map claims this reading contradicts.**
+- Section 7 table, Phone → First-year: the Phone persona is "signed in with a claimed key", a key holder past journey:issue-and-revoke-key, not a Newcomer. No seed persona fits.
+- Section 7 table, Interviewer → "Bring files in (transcription)": transcription is its own section (17), and the Interviewer's crossing is between trust roots (browser vs. BayLeaf), not plaintext vs. Sealed.
+- Section 7 table, Lab → "Leave → Move beyond": the story it rests on, journey:borrowed-computer-no-trace, is filed under Arrive; for the Lab, leaving cleanly is part of the visit, not moving beyond BayLeaf.
+- Section 7 table covers only the first seven backbone steps; sections 8–18 (offline, Localhost, terminal, control plane, reports, PDFs, media, add-ons, DuckDB, transcription, UI blocks) are unmapped. The mapping in "Place in the world" above supersedes it.
+- Section 4 terrain row for Pouch: "Demands L-use" understates (Desk and agent graphs demand L-env); "Teaches L-data" omits L-infra and L-env; "Stores content: in the browser only" holds for Pouch itself, but approved egress stores content on Sandboxes and Inboxes, and BayLeaf still sees metadata (key or network address).
+- journey:export-to-checked-result cites pouch:D19, which is ambiguous (two stories carry D19), and D19 (Analyst) notes the agent read the whole CSV into context; DB1–DB4 are the better anchor (DB3: no raw row in any model request).
+- journey:claims-independently-verifiable cites pouch:T1–T3: T2 is checkable from outside, but T3's hash is checked against SHA256SUMS served by the same operator, which README and DEPLOYMENT.md say is not independent evidence (issue #138). For Pouch this is closer to journey:operator-capability-legible, still a gap.
+- journey:inference-to-own-machine cites pouch:LH1–LH10: LH11 (Local Network Access from the deployed origin) is a gap, Localhost has no subagents (LH5), so the workflow does change; and section 9's "Not deployed" disagrees with DEPLOYMENT.md, whose live CSP admits loopback. One of the two is stale.
+- journey:egress-approved-and-recorded cites only pouch:D10; the terminal path (TM7, no session grant) is a second crossing, and browser evidence covers web search only.
+- journey:take-everything-out cites pouch:L1, O1–O3 for "keys revoked": Pouch cannot revoke keys, and L4 (forgetting the key) is untested.

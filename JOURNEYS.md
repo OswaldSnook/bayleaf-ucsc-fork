@@ -44,7 +44,9 @@ alternative terms concrete. Those terms, which every journey should respect:
 
 - **ZDR everywhere, ZOA where possible.** Inference retains nothing; the API carries
   no standing operator access to content; Sealed carries only ciphertext. Chat
-  stores history by design and says so.
+  (history), Sandboxes (files), Inboxes (received mail and webhooks) and Rooms
+  (participant logs) store content by design, outside that posture, and must say
+  so at the moment someone crosses into them.
 - **Open weights preferred, proprietary bounded.** The API lane is open-weight only.
 - **Sufficiency, not scale.** Allowances and rate limits are features: they make
   cost (financial and ecological) legible.
@@ -76,6 +78,7 @@ power. Most real people belong to more than one.
 | **Upstream providers** (OpenRouter, Tinfoil, Daytona, Cloudflare, Tavily, DigitalOcean) | paying customers | abuse, cost overruns | terms of service, uptime, price | dependencies; each a trust boundary (politics/DEPENDENCIES.md) |
 | **Peer builders** (other campuses, open-source projects) | reusable patterns, shared fixes | duplicated effort | code, comparison (politics/LANDSCAPE.md) | allies and reference points |
 | **Operator and contributors** (Adam, collaborators, future maintainers) | a platform that outlives its founder | bus factor, burnout, misrepresentation | deploy rights, which is exactly the power the ZOA posture constrains | builders |
+| **Outsiders** (people reached by someone else's workflow: email senders, webhook callers, link participants without accounts) | not to be surprised by what was kept about them | silent collection | almost none, which is why they need stating | mostly unaware BayLeaf exists; often the largest population on a surface |
 | **Agents** (models inside Chat, Pouch, OpenChamber, the sandbox, cloud agents) | clear context, recoverable errors, legible tools | ambiguity, silent failure, token waste | the actions they take on people's behalf | inhabitants; judged by AX |
 
 Rules for using factions:
@@ -133,15 +136,15 @@ store, and which literacy they demand or teach.
 | Surface | Reach | Trust root | Stores content? | Demands | Teaches |
 |---|---|---|---|---|---|
 | **Landing** bayleaf.dev, blog, markdown docs | anyone | none | no | nothing | L-infra, L-data (claims) |
-| **Chat** chat.bayleaf.dev | campus accounts (CILogon) | BayLeaf (operator can read history) | yes, history | L-use | L-use, L-data at toolkit toggles |
-| **Chat toolkits** web, Code Sandbox, Google Workspace, course groups | per message or by group | BayLeaf plus the tool's provider | varies | L-use | L-data (opt-in per message), L-env |
-| **API** api.bayleaf.dev, Campus Pass, keys | campus network keyless; off-campus with a key | BayLeaf, no standing access | no | L-env, L-infra | L-infra (models, allowances) |
-| **API Sealed** | same | attested Tinfoil enclave | no; ciphertext only | L-data | L-data (attestation) |
-| **Desktop** OpenChamber/OpenCode on the API | own computer | the user's machine plus BayLeaf | local files only | L-env | L-env (AGENTS.md, skills, git) |
-| **Sandbox** sandbox.bayleaf.dev, Daytona VMs | key holders | BayLeaf plus Daytona | yes, files | L-env | L-use, L-env |
-| **Pouch** pouch.bayleaf.dev | anyone; Sealed via Campus Pass or key | browser, BayLeaf Sealed, or localhost | in the browser only | L-use | L-data (egress approvals, trust roots) |
-| **Inboxes** | campus owners via the API | BayLeaf | yes, received mail and webhooks | L-env | L-env (workflows that run while you are away) |
-| **Rooms** | owners via the API; participants by link | BayLeaf | yes, room logs | L-env | L-commons (building for others) |
+| **Chat** chat.bayleaf.dev | CILogon identities asserting a `ucsc.edu` email; first sign-in creates an account (on and off campus alike) | BayLeaf (operator can read history), DigitalOcean (database and backups) | yes, history, attachments, account | L-use | L-use; L-data mostly through the agent and the guides, not the interface |
+| **Chat toolkits** web, Code Sandbox, Google Workspace, course groups | opt-in (per message or per chat, unverified), or by group | BayLeaf plus the tool's provider | varies | L-use | L-env; L-data only where the agent explains |
+| **API** api.bayleaf.dev, Campus Pass, keys | campus network keyless for scripts, browser apps and Pouch; keys from the dashboard or a terminal claim; the desktop setup always uses a key | BayLeaf, no standing access | no content; metadata and model verdicts | L-env, L-infra | L-infra (models, allowances, providers) |
+| **API Sealed** | same | attested Tinfoil enclave | no; ciphertext only | L-data | little by itself: the API relays attestation and clients verify it silently; Pouch is where attestation is shown |
+| **Desktop** OpenChamber/OpenCode on the API | own computer | the user's machine plus BayLeaf, plus the app's own default model and classification providers (off-map, can receive conversation excerpts) | local files only (on BayLeaf's side) | L-env | L-env (AGENTS.md, skills, git) |
+| **Sandbox** sandbox.bayleaf.dev, Daytona VMs | campus sign-in plus a personal key; Campus Pass refused | BayLeaf, Daytona, Cloudflare (preview gateway) | yes: files, installed software, agent conversations, app settings, paused process memory | little to enter, L-env to work | L-env, L-data, L-infra (sleep, retention, named providers) |
+| **Pouch** pouch.bayleaf.dev | anyone; Sealed via Campus Pass or key | browser, BayLeaf Sealed, or localhost | in the browser only; approved egress can store on Sandboxes or Inboxes; BayLeaf sees metadata | L-use (L-env for delegation and agent graphs) | L-data (egress, trust roots, attestation), L-env, L-infra |
+| **Inboxes** | owners via the API, app-token holders for chosen inboxes, and anyone who sends | BayLeaf, Cloudflare | yes, received mail and webhooks, exact bytes | L-env (no human management interface) | L-env (receiving while away, separate from acting), L-data |
+| **Rooms** | owners via the API (desktop or hosted OpenCode Web); participants by link, no account | BayLeaf, Cloudflare | yes, room logs (presence is not kept) | L-env, L-data | L-commons (building for others), L-data |
 | **Direct integrations** Canvas, Google Workspace from a local agent | own credentials | the user's machine and the campus service | no BayLeaf copy | L-env, L-data | L-data (credential scope) |
 | **Status, telemetry status, source** | anyone | none | aggregate only | L-infra | L-infra (verifying claims) |
 | **Commons** GitHub issues, BLUGs, support email | anyone | none | public issues | L-commons | L-commons |
@@ -150,12 +153,19 @@ store, and which literacy they demand or teach.
 Borders (where a crossing is a story, and the platform owes an explanation):
 on/off the campus network; signed out/in; keyless/keyed; history-storing (Chat)
 vs. non-storing (API); in the pouch vs. leaving it (egress); plaintext vs. Sealed;
-BayLeaf's machines vs. the user's machine; private vs. shared (Rooms links,
-Inboxes addresses); BayLeaf vs. off-map.
+BayLeaf's machines vs. the user's machine; held only by your device vs. held by
+a host; private vs. shared (Rooms links, Inboxes addresses, public previews);
+BayLeaf-selected vs. personal endpoint (bringing your own model into a hosted
+surface); BayLeaf vs. off-map.
 
 Passages (handoffs between surfaces that journeys rely on): landing → Chat;
-Chat → API key; Chat Code Sandbox → API sandbox; Chat → desktop (GETTING-STARTED);
-desktop → Inboxes and Rooms; any surface → commons; any surface → leaving.
+landing → API dashboard → key; guide → terminal claim approved in a browser → key
+on the desktop; Chat Code Sandbox ↔ Sandboxes (same workspace; created on
+Sandboxes, only found and woken from Chat); Chat → desktop (GETTING-STARTED);
+desktop or hosted OpenCode Web → Inboxes and Rooms, with off-map legs (GitHub
+Pages, Canvas, a CDN) for the static apps Rooms serves; any surface → commons;
+any surface → leaving. Missing passages: nothing on the landing page or in the
+guides leads to Pouch or Inboxes, and Chat never points to Pouch.
 
 ## 5. Seed cast
 
@@ -168,11 +178,12 @@ more specific personas and map them here (section 7).
 |---|---|---|---|---|
 | **First-year** | Students | Newcomer across the board; uses a vendor app on a phone | off-map, then Chat | phone, between classes, worried about integrity rules |
 | **Lab** | Students | User in L-use, Newcomer in L-data | Pouch, Chat | borrowed computer, 40 minutes, leave nothing behind |
+| **Returning student** | Students | Practitioner in L-use, User in L-data; holds a key | Pouch, Chat, own phone | small edits on files they already have, often on a flaky connection |
 | **Skeptic** | Instructors | Practitioner in L-judge and L-infra, Newcomer in L-use | landing, commons | wants to decide a course policy, not to adopt |
 | **Course builder** | Instructors | Practitioner in L-use, rising in L-env | Chat course groups, Canvas | setting up AI for a class this quarter |
 | **TA** | Instructors | User to Practitioner | Chat, desktop | grading load, front line of student questions |
 | **Interviewer** | Researchers | Practitioner in L-data (IRB), User in L-use | Pouch, desktop | recordings under a consent protocol |
-| **Grad builder** | Students / Researchers | Shaper in L-env | API, desktop, sandbox | writing a research tool on open weights, needs reproducibility |
+| **Grad builder** | Students / Researchers | Shaper in L-env | API, desktop and git (sandbox as staging, since it is deleted when idle and built by hand) | writing a research tool on open weights, needs reproducibility |
 | **Analyst** | Staff | User in L-use, cautious in L-data | Chat, Pouch | messy exports, recurring report, unclear permission |
 | **Reviewer** | Governance | Steward in L-data and L-infra, little L-use | landing, source, status | verifying a security, privacy or accessibility claim |
 | **Organizer** | Critics | Steward in L-infra and L-commons | commons, landing | assessing whether to engage, refuse, or demand terms |
@@ -205,113 +216,145 @@ and mint a new slug; never reuse one. Every cited slug must exist here, which a
 lint can check.
 
 ### Hear
-- **hear-by-name** ?: a First-year hears about BayLeaf from a syllabus, TA or friend and can find it by name. (landing, search)
-- **what-it-is-and-isnt** ?: a Skeptic finds in one page what BayLeaf is, who runs it, what it stores and does not, and what it is not (not ITS-adopted, not a vendor). (landing, README)
+- **hear-by-name** ?: a First-year hears about BayLeaf from a syllabus, TA or friend and can find it by name. Each surface is reachable from the places people already look; today Pouch and Inboxes are not mentioned by the landing page or the guides. (landing, search; rooms:found-by-request-words)
+- **what-it-is-and-isnt** ?: a Skeptic finds in one page what BayLeaf is, who runs it, what it stores and does not, and what it is not (not ITS-adopted, not a vendor). (landing, README; sandbox:sandbox-explained-before-signin, rooms:fit-and-misfit-stated)
 - **politics-stated-plainly** gap: an Organizer finds BayLeaf's political position and its unresolved tensions stated plainly, not as marketing. (politics/POSITION.md exists; linkage from landing unaudited)
 - **heard-from-peers** obs: people hear of BayLeaf through BLUGs and colleagues, not only through the operator. also: Lead
 
 ### Arrive
-- **oncampus-no-setup** ?: on the campus network, a First-year gets a useful answer without creating anything (Chat sign-in, or Campus Pass on the API and Pouch).
-- **offcampus-way-in** ?: off campus, the reason something is unavailable is clear, and so is the way in.
-- **borrowed-computer-no-trace** ?: a Lab persona on a borrowed computer can work and leave nothing behind. (pouch:L3) also: Move beyond
-- **arrive-on-phone** ?: arrival works on a phone. (pouch Phone persona; Chat mobile unaudited)
-- **arrive-accessibly** ?: arrival is accessible: keyboard, screen reader, contrast, reflow. (politics/VPAT-*.md)
+- **oncampus-no-setup** ?: on the campus network, a person gets a useful answer without signing in or creating anything. True for scripts, browser apps and Pouch through Campus Pass; not for Chat (first sign-in creates an account) or the recommended desktop setup (always a key). (api:keyless-on-campus, pouch:A2)
+- **offcampus-way-in** ?: off campus, the reason something is unavailable is clear, and so is the way in. (api:offcampus-reason-and-way-in, chat:non-campus-told-why, pouch:A3)
+- **borrowed-computer-no-trace** ?: a Lab persona on a borrowed computer can work and leave nothing behind. Chat never points such a person to Pouch, the surface built for it. (pouch:L3) also: Move beyond
+- **arrive-on-phone** ?: arrival works on a phone. (chat:chat-on-phone, sandbox:sandbox-home-on-phone, rooms:join-from-phone-anywhere; pouch Phone persona)
+- **arrive-accessibly** ?: arrival is accessible: keyboard, screen reader, contrast, reflow. Conformance reports cover the landing page, Chat and the API; none covers Pouch, Sandboxes or Rooms, and Inboxes has no human interface to audit. (politics/VPAT-*.md; chat:chat-accessible, sandbox:sandbox-home-accessible)
+- **agent-self-onboards-from-docs** ?: an agent, including a small on-device model, sets up a working client from the published agent-facing docs alone. (api:small-agent-self-onboards, api:agent-orients-from-llms-txt, sandbox:agent-finds-orientation)
+- **outsiders-know-terms** gap: people outside BayLeaf whose data someone's workflow collects (email senders, webhook callers, participants who join by link without an account) can find what is stored about them and who can read it. Today the builder is told, the outsider is not. (rooms:participant-told-at-the-door, inbox:senders-learn-nothing) also: Trust
 
 ### Trust
-- **storage-stated-truly** ?: on every surface, a user can find what is stored, for how long, and who can read it, in words matching the actual system. (PRIVACY.md, RETENTION.md files)
-- **history-difference-in-context** ?: the Chat/API difference in stored history is stated where it matters, not only in the privacy notice. also: Cross borders
-- **claims-independently-verifiable** ?: a Reviewer can verify the strongest claims independently: open-weight enforcement, Sealed ciphertext, no content logging, status history. (pouch:T1–T3 for Sealed)
-- **operator-capability-legible** gap: a Reviewer can verify what the operator *could* do, not only what the operator says it does (deploy rights vs. ZOA posture).
-- **can-say-where-prompt-went** obs: L-data: users can say, in their own words, where their prompt went.
+- **storage-stated-truly** gap: on every surface, a user can find what is stored, for how long, and who can read it, in words matching the actual system. Built in parts, but the documents disagree with each other and with behavior: Chat deletion and backups, sandbox pause vs. stop, sandbox link privacy, DKIM sender filtering, a Campus Pass sandbox row that the routes refuse, and Pouch absent from PRIVACY.md. (PRIVACY.md, RETENTION.md files; chat:storage-answer-in-conversation, inbox:storage-boundary-before-creation, rooms:storage-outside-zdr-stated)
+- **history-difference-in-context** ?: the Chat/API difference in stored history is stated where it matters, not only in the privacy notice. (chat:off-the-record-chat) also: Cross borders
+- **claims-independently-verifiable** ?: a Reviewer can verify the strongest claims independently: open-weight enforcement, Sealed ciphertext, no content logging, status history. Pouch's release hash is checked against sums the same operator serves, which is not independent (#138). (pouch:T2, api:sealed-only-ciphertext, api:open-weights-only, api:forged-attestation-refused)
+- **operator-capability-legible** gap: a Reviewer can verify what the operator *could* do, not only what the operator says it does (deploy rights vs. ZOA posture). A public mapping from deployed revision to commit would make the API posture checkable. (api:operator-power-stated, sandbox:operator-access-stated, rooms:owner-powers-named)
+- **docs-match-behavior** gap: what people and agents read about a surface matches what it does. Drift was found on every surface during the first mapping pass (2026-11-28); the shared cause is procedure and dated evidence interleaved in the same documents. (api:contract-matches-behavior, rooms AX 05)
+- **warned-before-loss** gap: before stored work is deleted for inactivity, or a storage policy changes, the person is told in time to take it out, and the clock is explained in their terms. BayLeaf has no way to send mail or notifications itself (Inboxes only receives); the few notices so far, such as the one when automatic deletion began, were emails the operator wrote by hand. An outbound channel, or a deliberate decision against one, comes first. (chat:inactivity-warned, chat:policy-change-in-time, sandbox:warned-before-deletion)
+- **history-kept-only-by-me** ?: a person can keep working history that only their own device holds, and knows that device's limits (extensions, other users of it). (pouch:L1–L3)
+- **isolation-is-not-safety** obs: a person can say that a separate computer protects their laptop, but not the files they put there from the software they run there.
+- **shared-pool-said-plainly** ?: wherever a pooled allowance applies (Campus Pass per network address, Chat limits across models), people learn that others' use counts against theirs. (pouch:A6)
+- **can-say-where-prompt-went** obs: L-data: users can say, in their own words, where their prompt went (for the desktop: laptop, BayLeaf, OpenRouter, a named provider).
 
 ### First win
-- **first-class-task** ?: a First-year finishes a real task for a class in one sitting with the Basic model.
-- **export-to-checked-result** ?: an Analyst turns an export into a checked result without uploading raw data elsewhere. (pouch:D19)
+- **first-class-task** ?: a First-year finishes a real task for a class in one sitting with the Basic model. (chat:first-answer-from-basic)
+- **export-to-checked-result** ?: an Analyst turns an export into a checked result without uploading raw data elsewhere. (pouch:DB1–DB4; pouch:D19 in the Analyst section)
+- **result-comes-with-recipe** ?: a result arrives with the script that reproduces it, so it can be checked, rerun and handed on. (pouch:DB1–DB4)
+- **recordings-stay-on-device** ?: sensitive audio or video is transcribed without leaving the computer, and the person can tell it did not. (pouch:TR1–TR5) also: Cross borders
+- **try-before-install** ?: a person tries unfamiliar software, especially an agent, on a separate computer before installing it on their own, then installs it knowingly or declines. (sandbox:install-something-else, sandbox:decline-with-reasons) also: Move beyond
 - **canvas-rescue** ?: a Course builder rescues a real Canvas problem. (USE-CASES.md)
 - **first-win-teaches-a-limit** obs: the first win teaches one true thing about limits (a wrong answer caught, an allowance seen).
 
 ### Deepen
-- **toolkit-tradeoff-at-toggle** ?: enabling a toolkit (web, sandbox, Workspace) explains, at that moment, what it trades for capability. (GETTING-STARTED "Privacy and Capability") also: Cross borders
-- **personal-system-prompt** ?: a user writes a personal system prompt and sees it change behavior. also: Shape
-- **allowance-visible** ?: a user can see their allowance and what running out means, on every metered surface. (pouch:A6; Chat rate limit wording unaudited)
-- **model-choice-for-reasons** ?: a user can pick a model for a reason and find out what that model is and who serves it.
+- **toolkit-tradeoff-at-toggle** gap: enabling a toolkit (web, sandbox, Workspace) explains, at that moment, what it trades for capability. In Chat the guide and the agent explain it, not the toggle. (chat:tradeoff-shown-at-toggle; GETTING-STARTED "Privacy and Capability") also: Cross borders
+- **personal-system-prompt** ?: a user writes a personal system prompt and sees it change behavior. (chat:personal-prompt-applies) also: Shape
+- **allowance-visible** gap: a user can see their allowance and what running out means, on every metered surface. Pouch does; Chat has no meter and its error names one model though the limit pools all; the plaintext API passes on the upstream message; Sandboxes shows no allowance or size. (pouch:A6, chat:allowance-before-limit, api:allowance-visible-keyed, api:exhaustion-explained, sandbox:allowance-from-inside)
+- **cost-legible** gap: a person can learn what a resource or shared activity costs, in money and load, in each state (awake, paused, stopped) and before running it for a class, and why the platform chose the trade. (sandbox:idle-cost-legible, api:cost-teaches-infra; Rooms prices room-hours in QUALIFICATION.md but shows no builder)
+- **compute-on-purpose** gap: machines are created, woken or kept awake only by a deliberate action the person can name; looking never costs compute or renews retention. Held on the Sandboxes home; broken by read-only sandbox requests from Pouch, which wake the VM. (sandbox:looking-costs-nothing, sandbox:status-never-wakes)
+- **model-choice-for-reasons** ?: a user can pick a model for a reason and find out, in one step, what that model is and who serves it, even when the model cannot name itself. (chat:which-model-am-i-talking-to, api:curated-defaults-no-silent-substitution)
+- **upstream-failure-legible** ?: when an upstream provider fails, the person sees which one and what still works, rather than a generic error.
+- **work-survives-network-loss** ok: when the network drops, files, editing and local tools keep working, nothing is lost, and the person knows exactly what needs the network. (pouch:F1–F3, LH7)
+- **heavy-download-asked-first** ?: anything large or licensed is fetched only after the person sees its size, source and license, and can remove it. (pouch:F4)
+- **untrusted-input-handled** ?: agents treat content written by third parties (mail, webhooks, fetched pages, room logs) as data, and report embedded requests instead of acting on them. (inbox:content-is-data-not-instructions, inbox:agent-resists-injected-mail, sandbox:untrusted-text-marked)
+- **manage-without-agent** gap: every owner-facing capability an agent can drive has a human path of equal power, or the absence is a recorded sufficiency decision. (inbox:manage-without-a-terminal, inbox:read-without-an-agent, rooms:owner-sees-rooms-without-agent)
+- **person-acts-first** ?: when the person and an agent both want to act, the person's action wins and the agent is told why. (pouch:D28)
 - **verify-before-relying** obs: L-judge: users verify before relying, and report doing so.
 
 ### Cross borders
-- **issue-and-revoke-key** ?: Chat → API: a user issues a key, understands what it grants and how to revoke it.
-- **chat-to-desktop** ?: Chat → desktop: a user installs OpenChamber, points it at the API, and opens a project folder. (GETTING-STARTED "Desktop Apps")
-- **choose-sealed-knowingly** ?: plaintext → Sealed: a user chooses Sealed for sensitive work and can tell they did.
-- **egress-approved-and-recorded** ?: in → out of the pouch: every egress is approved, and the transcript records what left. (pouch:D10)
-- **direct-integration-own-credentials** ?: a local agent reaches Canvas or Google Workspace directly with the user's own credentials and no BayLeaf copy. (DIRECT-INTEGRATIONS.md)
-- **borders-named-consistently** gap: at each crossing, the surface names the border it is crossing in shared terms (one vocabulary across surfaces, as pouch/LANGUAGE.md does for Pouch).
+- **issue-and-revoke-key** ?: a user issues a key (from the API dashboard, or by approving a terminal claim in a browser), understands what it grants, and knows what revoking it breaks. (api:claim-without-pasting, api:revoke-and-reissue, api:revoke-says-what-breaks)
+- **credential-scope-before-handing** ?: before giving a credential to an app, agent or class, its holder sees what it can do, for how long, and on whose allowance. (api:narrow-token-for-others, rooms:app-token-least-power, sandbox:app-folder-grant-bounded)
+- **chat-to-desktop** ?: a user moves from Chat to the desktop, installs OpenChamber, points it at the API, and opens a project folder. (chat:onward-when-outgrown, api:one-command-desktop; GETTING-STARTED "Desktop Apps")
+- **choose-sealed-knowingly** ?: on the API and the desktop, a user chooses Sealed over plaintext for sensitive work and can tell they did. (In Pouch there is no plaintext lane; its choice is between trust roots.) (api:sealed-is-a-separate-choice, api:sealed-both-halves-stated)
+- **egress-approved-and-recorded** ?: in → out of the pouch: every egress is approved, and the transcript records what left. Browser evidence covers web search only. (pouch:D10, pouch:TM7)
+- **public-link-least-power** ?: a link that will be projected, recorded or posted carries the least power that works, dies on schedule, and its consequence is told to the person, not only the agent. (rooms:public-link-least-power, sandbox:public-link-consequence-said)
+- **personal-endpoint-crossing** ?: bringing one's own model endpoint into a hosted surface leaves the platform's inference promise, and the surface says so. (chat:personal-endpoint-border)
+- **weights-without-third-party** ?: open-weight model files can be fetched from campus infrastructure without contacting a third party. (api:weights-from-campus-mirror)
+- **direct-integration-own-credentials** ?: a local agent reaches Canvas or Google Workspace directly with the user's own credentials and no BayLeaf copy. (api:direct-integration-setup; DIRECT-INTEGRATIONS.md)
+- **borders-named-consistently** gap: at each crossing, the surface names the border in shared terms. Today one sandbox is "sandbox", "workspace", "machine" and "compute", its states "sleep", "pause" and "stopped"; the API mixes "Standard", "plaintext" and "OpenRouter lane"; Chat uses Open WebUI's words. A platform vocabulary (as pouch/LANGUAGE.md is for Pouch) comes first.
 
 ### Shape
-- **steer-with-agents-md** ?: a Grad builder writes AGENTS.md and skills that steer an agent, and keeps the project in git. (GETTING-STARTED)
-- **course-fit-without-operator** ?: a Course builder configures a course-fit model or group without operator labor per course. (chat/ Brace3; retired Courses prototype) also: Build for others
-- **agent-that-teaches** ?: a desktop user sets up an agent to help them learn rather than do the work for them. (GETTING-STARTED "Set Up Your Agent to Help You Learn")
-- **work-while-away** ?: work continues while the user is away: an Inbox receives a callback or email and is checked later.
+- **steer-with-agents-md** ?: a Grad builder writes AGENTS.md and skills that steer an agent, and keeps the project in git. (sandbox:instructions-travel-to-desktop; GETTING-STARTED)
+- **course-fit-without-operator** gap: a Course builder configures a course-fit model or group without operator labor per course. Only prompt editing is self-service; groups, rosters, models and Canvas and GitHub credentials are set up by the operator. (chat:course-setup-self-service) also: Build for others
+- **course-data-boundary-legible** ?: participants in an instructor-run agent can see what the instructor's credentials let it read. (chat:course-exposure-known, chat:course-reads-stay-in-course) also: Trust
+- **agent-that-teaches** ?: a desktop user sets up an agent to help them learn rather than do the work for them. No learning-oriented profile exists in Pouch. (GETTING-STARTED "Set Up Your Agent to Help You Learn")
+- **transcript-as-editable-document** ?: a user edits and branches a conversation to practise the context work that vendor apps hide. (chat:conversation-is-editable, pouch:D12)
+- **work-while-away** ?: things arrive while the user is away (an Inbox receives a callback or email) and are found and acted on later. The receiving half works; the "since last time" half lacks a remembered cursor in clients. (inbox:receive-while-everything-off, inbox:catch-up-after-return, inbox:new-since-last-check)
+- **reception-separate-from-action** ?: a person understands that something can arrive without anything acting on it, and decides explicitly what, if anything, will process it later. (inbox:reception-wakes-nothing, sandbox:no-work-while-away-said)
+- **delegated-work-visible** ?: a person can see, steer and stop every agent working on their behalf, and stopping means nothing more is sent. (pouch:D16, pouch:S1–S5, pouch:D29)
 - **explain-agent-behavior** obs: L-env: users explain why their agent behaves as it does.
 
 ### Build for others
-- **class-activity-by-link** ?: a TA builds a small static class activity with shared state on Rooms, and students join by link. (rooms/)
-- **shared-skill-works-unchanged** ?: a Shaper shares a skill or project folder that works for a colleague unchanged.
-- **rerunnable-open-weight-tool** ?: a Grad builder publishes a tool on open weights that others can rerun at known cost.
-- **participant-exposure-known** gap: a builder can tell, before sharing, what their participants' data exposure will be (Rooms and Inboxes store content). also: Trust
+- **class-activity-by-link** ?: a TA builds a small static class activity with shared state on Rooms, and students join by link. Owner flow, links, join, convergence, freeze, export and expiry are tested; whole-class presence fails at the published limits. (rooms:class-in-one-call, rooms:join-without-account, rooms:whole-class-presence-holds)
+- **shared-skill-works-unchanged** ?: a Shaper shares a skill or project folder that works for a colleague unchanged, including across surfaces (desktop skills into Pouch is untested).
+- **rerunnable-open-weight-tool** ?: a Grad builder publishes a tool on open weights that others can rerun at known cost. (api:reproducible-provider)
+- **participant-exposure-known** ?: a builder can tell, before sharing, what their participants' data exposure will be. Rooms and Inboxes tell the builder in their contracts; Sandboxes explains public links to the agent, not the person. The participant's side is **outsiders-know-terms**. (rooms:storage-outside-zdr-stated, inbox:storage-boundary-before-creation) also: Trust
+- **graded-work-goes-elsewhere** ?: activity substrates are not records; graded or official work goes to the institution's systems, and builders are told so. (rooms:graded-work-elsewhere)
+- **transcript-as-coursework** ?: AI-assisted work is submitted with its process, and graders can read what the agent saw and did. (chat:submit-transcript-as-work, chat:grader-sees-process) also: Lead
 
 ### Lead
 - **blug-outlives-operator** gap: a BLUG forms, meets, and survives without the operator. (BLUGS.md; none active yet)
-- **group-request-traceable** ?: a group files a grounded request and can see what happened to it. (BLUGS.md, GitHub issues, SUPPORT.md private route)
+- **group-request-traceable** ?: a group files a grounded request and can see what happened to it. Pouch has no route to issues or support. (chat:request-from-chat; BLUGS.md, GitHub issues, SUPPORT.md private route)
 - **use-case-becomes-recipe** ?: a user contributes a use case that becomes a recipe for others. (USE-CASES.md "Contributing") also: Build for others
 - **course-policy-with-reasons** obs: an Instructor sets and explains a course AI policy with reasons drawn from their own use or refusal. also: Move beyond (when the policy is refusal; see **informed-refusal**)
 - **successor-runs-playbook** ?: a Successor runs a routine operation from a playbook alone. (.agents/skills/bayleaf-ops-router)
 - **structured-literacy-path** gap: a structured way to build human literacy exists beyond prose guides. (the `training/` site listed in AGENTS.md is not on disk)
 
 ### Move beyond
-- **take-everything-out** ?: a user takes everything with them: files, transcripts, keys revoked, account data deleted. (pouch:L1, O1–O3; Chat export and deletion per PRIVACY.md)
-- **inference-to-own-machine** ?: a user moves inference to their own machine without changing their workflow. (pouch:LH1–LH10; OpenCode provider config)
-- **swap-provider-keep-context** ?: a user swaps BayLeaf for another OpenAI-compatible provider and keeps their AGENTS.md and skills. (GETTING-STARTED "boring" provider path)
-- **informed-refusal** obs: a person decides not to use AI for some work and can explain why. also: Lead (when they explain it to others)
-- **pattern-copied-elsewhere** ?: a Peer builder copies a pattern to another campus from the public repo and docs. also: Lead
+- **take-everything-out** gap: a user takes everything with them and closes the door: files, transcripts, keys revoked, account data deleted. Pieces exist; missing are self-service API account deletion (Chat deletion is by email), a whole-sandbox export (conversations and settings live outside the workspace folder), and key revocation from Pouch. (chat:export-everything, chat:close-account-by-request, api:delete-my-account-now, sandbox:whole-sandbox-export, inbox:export-exact-portable, rooms:any-holder-exports, pouch:L1, pouch:O1–O3)
+- **commons-exportable-by-participants** ?: any participant can take the shared thing with them, so the commons does not depend on the owner's goodwill. (rooms:any-holder-exports, rooms:export-needs-no-bayleaf)
+- **inference-to-own-machine** ?: a user moves inference to their own machine with as little change to their workflow as possible. Pouch's Localhost provider has no subagents, and Local Network Access from the deployed origin is untested. (pouch:LH1–LH10; OpenCode provider config)
+- **swap-provider-keep-context** ?: a user swaps BayLeaf for another OpenAI-compatible provider and keeps their AGENTS.md and skills. (api:plain-provider-path, api:disconnect-cleanly)
+- **informed-refusal** obs: a person decides not to use AI for some work and can explain why. (sandbox:decline-with-reasons, inbox:decline-knowingly) also: Lead (when they explain it to others)
+- **pattern-copied-elsewhere** ?: a Peer builder copies a pattern to another campus from the public repo and docs. (inbox:run-it-yourself) also: Lead
 - **platform-handed-on** gap: BayLeaf itself can be handed to an institution or a successor (politics/ACCOUNTS.md bus-factor work).
 
 ## 7. Product maps nest here
 
 A product map (one surface, one visit, built features) lives in that product's
-directory as `JOURNEYS.md` and follows the Pouch format. To nest:
+directory as `JOURNEYS.md` and follows the Pouch format: place in the world,
+people, entrances/returns/exits, backbone, cross-surface journeys, pins, and
+upward findings. To nest:
 
 1. **Map personas to factions and seed cast.** Each product persona names a
    faction and, if one fits, the seed persona it specializes.
-2. **Map its backbone to platform stages.** Each product backbone step names the
-   platform stage(s) it serves. A product step with no stage is a smell (feature
-   without a need); a platform story no product serves is a gap here.
+2. **Map its backbone to platform stories.** Each product story names the
+   platform stories it serves (`serves: journey:<slug>`). A product story serving
+   none is a smell (feature without a need); a platform story no product serves
+   is a gap here.
 3. **Cite across levels** as `pouch:D10` from here, and
    `journey:egress-approved-and-recorded` from there. Product maps may keep their
    own ID schemes; new ones should prefer permanent slugs too.
 4. **Keep detail down.** Implementation evidence (test names, dates, screenshots)
-   belongs in the product map, not here.
+   belongs in the product map, or better in a sibling `evidence/` file, not here.
+5. **Report upward.** A product map's "Upward" section lists platform stories it
+   should serve but does not, proposed new platform stories, and platform claims
+   it contradicts. Merging those here is part of every mapping pass.
 
-Pouch, the one product map today:
+| Map | Prefix | Stories (first pass, 2026-11-28) |
+|---|---|---|
+| [chat/JOURNEYS.md](chat/JOURNEYS.md) | `chat:` | 55 |
+| [api/JOURNEYS.md](api/JOURNEYS.md) (includes desktop onboarding and the HF gateway) | `api:` | 40 |
+| [sandbox/JOURNEYS.md](sandbox/JOURNEYS.md) | `sandbox:` | 46 |
+| [inbox/JOURNEYS.md](inbox/JOURNEYS.md) | `inbox:` | 45 |
+| [rooms/JOURNEYS.md](rooms/JOURNEYS.md) | `rooms:` | 56 |
+| [pouch/JOURNEYS.md](pouch/JOURNEYS.md) (positional IDs, frozen; some repeat, so cite with the section) | `pouch:` | about 150 |
 
-| Pouch persona | Faction | Seed persona | Pouch backbone → platform stage |
-|---|---|---|---|
-| Lab | Students | Lab | Arrive → Arrive; Trust → Trust; Leave → Move beyond |
-| Phone | Students | First-year | Bring files in, Direct, Review → First win, Deepen |
-| Desk | Instructors / Researchers | TA, Grad builder | Direct the agent → Deepen, Shape; Localhost → Move beyond |
-| Auditor | Governance | Reviewer | Trust → Trust |
-| Commuter | Students | First-year | Work offline → Deepen |
-| Analyst | Staff | Analyst | Direct, Take files out → First win |
-| Interviewer | Researchers | Interviewer | Bring files in (transcription) → First win, Cross borders |
-| Agent | Agents | Agent | all |
-
-Products without a map yet: Chat, API (including Sealed and keys), Sandbox,
-Desktop onboarding, Inboxes, Rooms (has AX reports in `rooms/ax/`, no story map),
-landing and docs, commons.
+Not yet mapped: the landing page and docs, and the commons (issues, BLUGs,
+support). Each surface map carries its own persona-to-seed mapping.
 
 ## 8. Deriving tests
 
 The point of this document. A test is anchored in a need when it would still be
 the right test after the surface under it were rewritten.
 
+- **Check citations.** `python3 scripts/check_journeys.py` fails when a cited
+  `prefix:id` is not defined in its map, or a slug is defined twice.
 - **Cite a story.** Every journey test names a story slug (and a product story if
   one exists). A test with no story is either an implementation test (fine, but
   labeled so) or a sign a story is missing.
@@ -344,4 +387,10 @@ the right test after the surface under it were rewritten.
 - Where does the off-map terrain enter the tests: comparison stories ("why not
   just use the vendor app?") with honest answers?
 - Should one shared vocabulary file (like pouch/LANGUAGE.md) cover the whole
-  platform, starting with the border names in section 4?
+  platform, starting with the border names in section 4? The first mapping pass
+  says yes (see **borders-named-consistently**).
+- Is agent-only management of Inboxes (and largely Rooms) a sufficiency choice?
+  If so, record it; if not, it is **manage-without-agent**.
+- Separating procedure from dated evidence across `*/AGENTS.md`, `TESTING.md`,
+  `DESIGN.md` and `QUALIFICATION.md` looks like the main remedy for
+  **docs-match-behavior**. Worth one cross-surface pass.
