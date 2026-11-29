@@ -1,6 +1,6 @@
 ---
 name: bayleaf-ops-router
-description: Operations playbooks for BayLeaf Chat, API, and Sandbox. Use for desktop OpenChamber onboarding incident response; maintaining the hosted Sandbox plugin, tools, skills, browser workspace or application pins; retiring a managed Sandboxes app; coordinating BayLeaf-powered agent capabilities and API exposure across hosted OpenCode Web, Chat, desktop skills and llms.txt; API dependency bumps; Open WebUI upgrades; model swaps; Pouch in-browser model qualification; production prompts/tools; Chat request-rate analytics and rate-limit tuning; monitoring failures, probe extensions or browser-token renewal; accessibility evidence; privacy notices; spin-off modules; new service facets; or prod-to-repo backup/reconcile.
+description: Operations playbooks for BayLeaf Chat, API, and Sandbox. Use for desktop OpenChamber onboarding incident response; maintaining the hosted Sandbox plugin, tools, skills, browser workspace or application pins; retiring a managed Sandboxes app; coordinating BayLeaf-powered agent capabilities and API exposure across hosted OpenCode Web, Chat, desktop skills and llms.txt; API dependency bumps; Open WebUI upgrades; model swaps; Pouch in-browser model qualification; production prompts/tools; Chat request-rate analytics and rate-limit tuning; monitoring failures, probe extensions or browser-token renewal; accessibility evidence; privacy notices; spin-off modules; new service facets; formal verification or property-testing passes; or prod-to-repo backup/reconcile.
 ---
 
 # BayLeaf Operations Playbooks
@@ -34,6 +34,7 @@ skip it during normal work.
 | Bumping a spin-off module (Lathe, gws-toolkit, other toolkits) | `playbooks/spinoff-module-bump.md` |
 | Pulling prod state back into the repo (backup, drift reconcile) | `playbooks/backup-reconcile.md` |
 | Provisioning Brace3 access for a course roster, TAs, and instructor | `playbooks/brace3-course-access.md` |
+| Formal verification, model checking or property testing of a service claim; choosing the next FV target; landing an FV finding as issue, fix, deploy and PR | `playbooks/formal-verification.md` |
 
 When two apply (an OWUI bump usually triggers `backup-reconcile` and often
 `model-swap` afterward), run them in that order and say so.
