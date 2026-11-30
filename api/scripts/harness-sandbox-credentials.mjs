@@ -127,6 +127,8 @@ const mf = new Miniflare(convertV4MiniflareOptions({workers:[{name:'credentials'
     if(u.hostname==='api.tavily.com')return Response.json({results:[],query:'synthetic'});
     if(u.hostname==='synthetic.tinfoil.sh'){
       assert.equal(req.headers.get('Authorization'),'Bearer tk_existing');
+      // A valid key refused on a path it is not entitled to (heal must not follow).
+      if(u.pathname==='/v1/keys')return Response.json({error:'synthetic forbidden'},{status:403});
       assert.equal(await req.text(),'synthetic-ciphertext');
       return new Response('synthetic-encrypted-reply',{headers:{'Ehbp-Response-Nonce':'ab'.repeat(32),'Content-Type':'application/octet-stream'}});
     }
@@ -213,6 +215,9 @@ try{
   await db.prepare('UPDATE user_keys SET revoked=0,bayleaf_token=? WHERE email=?').bind('sk-bayleaf-reissued',email).run();
   assert.equal((await sealed('sk-bayleaf-reissued')).status,200);
   assert.equal((await sealed(bearer)).status,429,'ordinary and sandbox credentials share Sealed accounting');
+  const sealedOffPath=await worker.fetch('https://api.bayleaf.dev/sealed/v1/keys',{method:'POST',headers:{Authorization:'Bearer sk-bayleaf-other','Ehbp-Encapsulated-Key':'ab'.repeat(32),'X-Tinfoil-Enclave-Url':'https://synthetic.tinfoil.sh','Content-Type':'application/octet-stream'},body:'synthetic-ciphertext'});
+  assert.equal(sealedOffPath.status,403,'a caller-chosen Sealed path relays the rejection instead of healing');
+  assert.equal((await db.prepare('SELECT tinfoil_key FROM user_keys WHERE email=?').bind('other@example.test').first()).tinfoil_key,'tk_existing','no Tinfoil key minted for a caller-chosen path');
   const before=await db.prepare('SELECT * FROM user_keys WHERE email=?').bind(email).first();
   await ok(await op('rotate',{email,id:one}));
   assert.deepEqual(mounts.get(one).secrets,[setup.secret_name],'rotation keeps the mounted secret name');

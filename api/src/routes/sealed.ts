@@ -266,6 +266,9 @@ function allowedEnclaveOrigin(raw: string | undefined): string | null {
   return url.origin;
 }
 
+/** Upstream paths whose 401/403 may heal the caller's Tinfoil key (step 9b). */
+const SEALED_HEAL_PATHS = new Set(['/v1/chat/completions', '/v1/responses', '/v1/decisions']);
+
 /** JSON error that never echoes request content back to the caller. */
 function sealedError(message: string, status: 400 | 401 | 403 | 405 | 429 | 502 | 503) {
   return Response.json(
@@ -702,10 +705,15 @@ sealedRoutes.post('/v1/*', async (c) => {
   // client to retry, which converts a permanent failure into a single retryable
   // one.
   //
-  // A 401/403 here is unambiguous: the caller's own BayLeaf credential was
-  // already validated in step 2 and stripped in step 7, so the only credential
-  // in the upstream request is the one we just supplied.
-  if ((upstream.status === 401 || upstream.status === 403) && cred.row) {
+  // The only credential in the upstream request is the one we supplied (the
+  // caller's BayLeaf credential was validated in step 2 and stripped in step 7),
+  // but the caller still chose the path and the *.tinfoil.sh host. A valid key
+  // can be refused on a path it is not entitled to, and every heal mints a new
+  // Tinfoil key while the old one stays live, so heal only on the inference
+  // paths Sealed clients actually use (AGENTS.md: only BayLeaf-fixed upstream
+  // paths may heal). Any other rejection is relayed unchanged. The host stays
+  // caller-chosen: the router enclave is selected per request by attestation.
+  if ((upstream.status === 401 || upstream.status === 403) && cred.row && SEALED_HEAL_PATHS.has(path)) {
     await healBackendKey(cred.row, 'tinfoil', cred.secret, c.env);
     return sealedError(
       'Your Sealed credential was rejected upstream and has been replaced. Retry the request.',
