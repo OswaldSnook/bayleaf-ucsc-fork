@@ -136,6 +136,27 @@ const BACKENDS: Record<BackendKind, BackendSpec> = {
   },
 };
 
+/**
+ * Best-effort credential cleanup that never fails the caller. Both callers have
+ * already settled the row, so a provider error must not discard that result.
+ * The caught error is not logged: Tinfoil's delete URL carries the secret.
+ */
+async function destroyQuietly(
+  spec: BackendSpec,
+  secret: string,
+  extra: Record<string, string>,
+  env: Bindings,
+  what: string,
+): Promise<void> {
+  let destroyed = false;
+  try {
+    destroyed = await spec.destroy(secret, extra, env);
+  } catch {
+    // Fall through to the log line below.
+  }
+  if (!destroyed) console.log(`Could not destroy ${what}`);
+}
+
 /** The user's active (non-revoked) mapping row, or null if they have none. */
 export async function getActiveRow(email: string, env: Bindings): Promise<UserKeyRow | null> {
   return env.DB.prepare(
@@ -200,9 +221,7 @@ async function swapBackendKey(
       const previous = Object.fromEntries(
         Object.keys(minted.extra).map((col) => [col, String(row[col as keyof UserKeyRow] ?? '')]),
       );
-      if (!(await spec.destroy(expected, previous, env))) {
-        console.log(`Could not destroy superseded ${kind} key for ${row.email}`);
-      }
+      await destroyQuietly(spec, expected, previous, env, `superseded ${kind} key for ${row.email}`);
     }
     return { secret: minted.secret, row: { ...row, ...sets } as UserKeyRow };
   }
@@ -211,7 +230,7 @@ async function swapBackendKey(
   // key we just created is unreferenced, so destroy it before adopting whatever
   // is actually stored now.
   console.log(`Discarding redundant ${kind} key for ${row.email} (lost mint race or row revoked)`);
-  await spec.destroy(minted.secret, minted.extra, env);
+  await destroyQuietly(spec, minted.secret, minted.extra, env, `redundant ${kind} key for ${row.email}`);
 
   const authority = callerAuthority(row);
   const stored = await env.DB.prepare(`SELECT * FROM user_keys WHERE ${authority.sql}`)
