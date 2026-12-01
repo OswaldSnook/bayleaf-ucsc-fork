@@ -710,7 +710,8 @@ All GET/status reads stay passive. See `sandbox/README.md` and `RETENTION.md`.
 the plugin and its canonical `skills/`. `scripts/build-sandbox-plugin.py` derives
 the remote-config Git pin from its clean checkout. Push plugin changes before
 deploying the Worker; the main repo's submodule update can remain uncommitted
-during production evaluation. Skills register directly from the installed V2
+during production evaluation. The build refuses a checkout behind or diverged
+from the recorded pointer (run `git submodule update` after pulling). Skills register directly from the installed V2
 package. See `sandbox-plugin/README.md`.
 `/usage` is personal-key, read-only budget
 inspection: no provisioning/healing, inference calls, or counter mutation.
