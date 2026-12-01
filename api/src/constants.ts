@@ -4,6 +4,9 @@
 
 import type { Bindings } from './types';
 
+/** Exact owner shared by the sandbox probes and the inactivity reaper exemption. */
+export const PROBE_SANDBOX_OWNER = 'probe@bayleaf.dev';
+
 /** OIDC endpoint discovery result */
 export interface OIDCEndpoints {
   authorization_endpoint: string;

@@ -173,6 +173,16 @@ a general API outage.
    controlled failure/recovery alert. A direct 200 does not pass this gate, nor
    does a first timing sample or an Operational label while the card says Preparing.
 
+For an active sandbox check, ensure the same existing synthetic fixture starts
+in confirmed standby and returns to standby. A periodic poke alone can keep it
+warm and miss runner-capacity outages. Qualify GET and HEAD using the focused
+wake flag, confirm the fixture state independently, and size the monitor
+timeout for work plus final pause. See `chat/probe/README.md` for current setup.
+If an independent provider call confirms a live outage, record the failed
+qualification and get operator approval before connecting a monitor while down.
+If repurposing a slot in place, verify the saved URL and Basic authentication;
+its earlier history belongs to the prior target.
+
 For `/api/recommended`, the manual monitor fields are:
 
 | Field | Value |

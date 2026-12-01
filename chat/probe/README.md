@@ -135,6 +135,58 @@ Focused qualification without Chat sign-in or inference:
 `node qualify-prod.mjs --sandbox-only`. For an independently running local Worker
 on port 8796: `node qualify.mjs --sandbox-only` (uses local probe password).
 
+## Active sandbox wake
+
+`GET` and `HEAD /api/sandbox/wake` check whether Daytona can allocate a runner
+to an existing sleeping sandbox. The probe uses the existing dedicated
+`BAYLEAF_API_KEY`. The API's private `/sandbox/probe/{pause,wake}` operations accept
+only the ordinary key for `probe@bayleaf.dev`, look up its existing fixture by
+verified ownership, and never provision. The probe confirms standby (`paused`
+or `stopped`), requires that same fixture to reach `started`, then confirms it
+is back in standby. The API refuses a wake if it finds the fixture already
+running. A normally paused fixture exercises resume; a stopped one exercises
+start. There is no guest command, file access, or managed-app check.
+
+The 40-second work deadline includes admission and the first two phases. After
+a wake attempt, a separate 12-second budget covers the final pause, even if the
+wake failed or its response was lost. HEAD withholds headers through this
+attempt. A failed phase returns 503; `wake` versus `standby` or
+`return_to_standby` distinguishes where it failed. An HTTP 502 in `wake` can
+indicate runner refusal or another lifecycle backend failure. After a timeout,
+Daytona may still finish a transition; the normal idle policy is the backstop
+and the next poll requires standby again. Admission key `sandbox_wake` is
+per Cloudflare location; overlapping runs can contend and fail closed. Neither
+sandbox probe exports telemetry. The passive route can remain green throughout a
+runner-capacity incident.
+
+**Deployed with `SANDBOX_WAKE_ENABLED=true`.** On initial rollout, unauthenticated
+GET and HEAD returned 401. Authenticated GET and HEAD returned 503 at `wake`,
+with `return_to_standby` confirmed. An independent Daytona request verified a
+persistent, paused v2 fixture in `us-east-ash-1`; Daytona refused its resume
+with HTTP 503 and a runner-capacity error, and the fixture remained paused.
+No successful live wake has been verified.
+
+For a rollout, deploy the API first and verify that the existing probe fixture
+is on Daytona v2, is persistent, and has no active work. Enable the probe and run
+`node qualify-prod.mjs --sandbox-wake-only` with approval. Independently confirm
+the provider sees the fixture in standby after authenticated GET and HEAD.
+For an independently running local Worker use
+`node qualify.mjs --sandbox-wake-only`; its upstream is live and the same
+approval applies. No new production secret is needed.
+
+At operator direction, UptimeRobot monitor `802945271` was repurposed from
+**Landing Page: Health** to **BayLeaf Sandboxes: Daytona wake** while Daytona
+was still refusing capacity. It points to `https://probe.bayleaf.dev/api/sandbox/wake`
+with HTTP Basic username `probe`, the existing monitoring password and email
+contact, a 60-second timeout and a 24-hour interval (one scheduled wake/day
+before retries). The old landing response-time history remains attached; use
+only samples after cutover to evaluate wake performance. The active monitor is
+not on BayLeaf Status. UptimeRobot recorded `503 Service Unavailable` after
+cutover. Actual failure/recovery alert delivery remains unverified.
+To stop active traffic, pause its monitor and set
+`SANDBOX_WAKE_ENABLED=false`; the passive monitor has its own route and
+admission key.
+
 ## Direct OpenRouter
 
 `GET` and `HEAD /openrouter/basic` use the same Worker, password, kill switch,
@@ -371,8 +423,8 @@ deliberate rather than filled with misleading derived numbers.
 - Maximum received stream: 1 MiB; maximum individual SSE event: 64 Ki characters.
 - Cloudflare's rate-limit binding permits 6 authenticated checks/minute **per
   route per Cloudflare location**, not globally. Fixed independent keys are
-  `owui`, `browser`, `openrouter`, `api`, `sealed`, and `catalog` (up to 36
-  total/minute/location).
+  `owui`, `browser`, `openrouter`, `api`, `sealed`, `catalog`, `sandbox`, and
+  `sandbox_wake` (up to 48 total/minute/location with all layers enabled).
   Chat's ordinary per-user limits and the API pseudo-user's provider-side spend
   cap remain enabled. No exemption from campus rate limits and no internal
   inference retry.

@@ -25,6 +25,7 @@ The BayLeaf API layer uses a distinct credential for that same pseudo-user.
 | `/api/sealed` | Fresh hardware/source verification, keyed BayLeaf auth, EHBP relay, authenticated decryption, and complete SSE inference on the Sealed recommendation | Direct-provider isolation, Campus Pass, other models, tools, browser integrations, or factual correctness |
 | `/models/curated` | Both curated model lists (api/wrangler.jsonc `RECOMMENDED_MODEL` + `OPENCODE_CURATED_MODELS` on OpenRouter, `SEALED_RECOMMENDED_MODEL` + `SEALED_CURATED_MODELS` on Tinfoil) still resolve against each provider's live public `/v1/models` catalog | Provider deprecation notices before removal (reported 200 with `deprecated` in the JSON); inference health of listed models; other API models |
 | `/api/sandbox` | Keyed BayLeaf auth, Daytona control-plane access and existence of the probe owner's sandbox, regardless of runtime health | Creation, wake/resume, Toolbox, file I/O, applications, campus login or other users' machines |
+| `/api/sandbox/wake` | Confirmed standby → Daytona resume/start → confirmed standby on the existing probe fixture | Creation, guest execution, Toolbox, file I/O, applications, campus login or other machines |
 
 Browser failure with HTTP success points toward the browser/session/persistence
 path; OWUI HTTP failure with direct success points toward the OWUI-specific path.
@@ -41,6 +42,15 @@ Deployed/qualified 2026-10-27 Pacific; UptimeRobot monitor `804453127` polls hou
 with a 30-second timeout and appears on BayLeaf Status. Detailed summaries for
 this new layer are intentionally not exported to telemetry pending policy review.
 Alert delivery remains unverified. See README for qualification evidence.
+
+`/api/sandbox/wake` is deployed with `SANDBOX_WAKE_ENABLED=true`.
+Use the dedicated `BAYLEAF_API_KEY` and the API's probe-owner-only lifecycle
+operations. Preserve the fixture ID across wake and cleanup. The 40-second work
+budget plus 12-second final pause fit a 60-second monitor with network headroom;
+use production qualification to confirm the monitor's behavior. The first
+production checks detected a Daytona capacity refusal. UptimeRobot monitor
+`802945271` is configured for daily checks; a live successful wake and alert
+delivery remain unverified. See README.
 
 `/models/curated` is the credential-free exception: it fetches (never infers)
 the two public provider catalogs, so probe runs cost nothing beyond Worker

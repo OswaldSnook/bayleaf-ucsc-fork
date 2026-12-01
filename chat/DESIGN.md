@@ -1294,9 +1294,16 @@ A passive `/api/sandbox` existence check was deployed and GET/HEAD-qualified on
 2026-10-27 Pacific. It reuses the dedicated BayLeaf API credential, never wakes
 compute or refreshes activity, and accepts any existing non-deleting sandbox
 regardless of runtime health. The exact probe owner is exempt from the API's
-90-day sandbox reaper. UptimeRobot monitor `804453127` uses hourly HEAD checks
+sandbox inactivity reaper. UptimeRobot monitor `804453127` uses hourly HEAD checks
 and a 30-second timeout; public BayLeaf Status inclusion was observed. No new
 telemetry export vocabulary; alert delivery remains unverified. See the probe README.
+
+A separate active `/api/sandbox/wake` layer is deployed. It requires a
+confirmed Daytona wake from standby on the existing synthetic fixture and
+returns it to standby. Both methods wait through the final pause. Initial
+production checks detected a Daytona runner-capacity refusal. UptimeRobot
+monitor `802945271` polls daily; live successful wake and alert delivery remain
+unverified. See the probe README.
 
 API keys were enabled for this on 2026-09-07. Ordinary default permissions and
 existing group permissions remain unchanged; only the dedicated operational

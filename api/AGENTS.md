@@ -638,6 +638,12 @@ Deployed 2026-10-27 Pacific (Worker `07a68672-382c-4cff-9e3d-9f55f12794f2`): the
 owner `probe@bayleaf.dev` is exempt from this sandbox inactivity sweep so an
 existence monitor can remain passive indefinitely. No general exemption label,
 keepalive, account-retention change, or automatic recreation is introduced.
+The separate active wake canary uses operator-only `POST /sandbox/probe/{pause,wake}`
+with the existing dedicated ordinary key. It verifies exact owner, requires the
+previously observed fixture ID and a standby state before waking, and never
+creates a machine. The probe pins the final pause to the same fixture. This
+internal operation is outside the public OpenAPI surface. See
+[`../chat/probe/README.md`](../chat/probe/README.md) for rollout state.
 `npm run test:sandbox-reaper` is credential-free; production dry-run found six
 candidates among eight machines on 2026-10-06. Observability remains disabled;
 there is no new monitoring store or alert integration.

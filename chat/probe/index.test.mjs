@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import puppeteer from '@cloudflare/puppeteer';
 import worker, { checkStream, probe, probeDetail, probeBrowser, cleanupSynthetic, metrics,
   DIRECT_MODEL, API_MODEL, renderedAnswer, probeCatalog, CATALOG_URL, CATALOG_BASE, CURATED_LISTS,
-  probeSandbox, SANDBOX_URL, prepareComposer } from './index.mjs';
+  probeSandbox, probeSandboxWake, SANDBOX_URL, prepareComposer } from './index.mjs';
 
 const frame = value => `data: ${JSON.stringify(value)}\n\n`;
 const choice = (delta, finish_reason = null) => ({ choices: [{ index: 0, delta, finish_reason }] });
@@ -191,6 +191,103 @@ test('sandbox deadline bounds a stalled body', async t => {
   const response = await worker.fetch(request('GET', '/api/sandbox'), { ...env, BAYLEAF_API_KEY: 'key' });
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('x-bayleaf-probe-result'), 'deadline');
+});
+
+const wakePath = '/api/sandbox/wake';
+const wakeEnv = { ...env, SANDBOX_WAKE_ENABLED: 'true', BAYLEAF_API_KEY: 'probe-key' };
+const fixture = 'synthetic-fixture';
+const standby = () => Response.json({ id: fixture, state: 'paused', changed: true });
+const started = () => Response.json({ id: fixture, state: 'started', poked: true });
+
+test('sandbox wake requires Basic auth, opt-in, its own admission and the probe API key', async t => {
+  const upstream = t.mock.method(globalThis, 'fetch');
+  for (const [req, bindings, status] of [
+    [request('HEAD', wakePath, false), wakeEnv, 401],
+    [request('POST', wakePath), wakeEnv, 405],
+    [request('GET', `${wakePath}?id=human`), wakeEnv, 404],
+    [request('GET', wakePath), env, 503],
+    [request('GET', wakePath), { ...wakeEnv, BAYLEAF_API_KEY: '' }, 503],
+    [request('GET', wakePath), { ...wakeEnv, LIMITER: {
+      async limit({ key }) { assert.equal(key, 'sandbox_wake'); return { success: false }; },
+    } }, 429],
+  ]) assert.equal((await worker.fetch(req, bindings)).status, status);
+  assert.equal(upstream.mock.callCount(), 0);
+});
+
+test('GET and HEAD wake the same standby fixture and withhold success through final pause', async t => {
+  for (const method of ['GET', 'HEAD']) {
+    let reachedCleanup, releaseCleanup;
+    const reached = new Promise(resolve => { reachedCleanup = resolve; });
+    const cleanup = new Promise(resolve => { releaseCleanup = resolve; });
+    const calls = [];
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      calls.push(url);
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Authorization, 'Bearer probe-key');
+      assert.equal(options.headers['X-BayLeaf-Sandbox'], calls.length === 1 ? undefined : fixture);
+      assert.equal(options.redirect, 'manual');
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.body, undefined);
+      if (calls.length === 2) return started();
+      if (calls.length === 3) { reachedCleanup(); await cleanup; }
+      return standby();
+    });
+    const pending = worker.fetch(request(method, wakePath), wakeEnv);
+    await reached;
+    assert.equal(await Promise.race([pending, Promise.resolve('waiting')]), 'waiting');
+    releaseCleanup();
+    const response = await pending;
+    assert.deepEqual(calls, ['pause', 'wake', 'pause'].map(action => `${SANDBOX_URL}/probe/${action}`));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-bayleaf-probe-cleanup'), 'confirmed');
+    const text = await response.text();
+    assert.equal(text.includes(fixture), false);
+    if (method === 'HEAD') assert.equal(text, '');
+    else assert.equal(JSON.parse(text).layer, 'sandbox_wake');
+    t.mock.restoreAll();
+  }
+});
+
+test('sandbox wake fails closed on capacity refusal, warm standby, wrong identity or failed cleanup', async t => {
+  const scenarios = [
+    [[standby(), new Response('private capacity message', { status: 502 }), standby()], 'sandbox_wake_http_502', 'wake', 'confirmed'],
+    [[started()], 'sandbox_wake_protocol', 'standby', null],
+    [[standby(), Response.json({ id: 'other', state: 'started', poked: true }), standby()],
+      'sandbox_wake_protocol', 'wake', 'confirmed'],
+    [[standby(), started(), new Response('private error', { status: 409 })],
+      'sandbox_wake_http_409', 'return_to_standby', 'failed'],
+  ];
+  for (const [replies, result, phase, cleanup] of scenarios) {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => replies.shift());
+    const response = await worker.fetch(request('GET', wakePath), wakeEnv);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-bayleaf-probe-result'), result);
+    assert.equal(response.headers.get('x-bayleaf-probe-stage'), phase);
+    assert.equal(response.headers.get('x-bayleaf-probe-cleanup'), cleanup);
+    assert.doesNotMatch(await response.text(), /private|synthetic-fixture/);
+    assert.equal(replies.length, 0);
+    assert.equal(fetch.mock.calls.at(-1).arguments[0], `${SANDBOX_URL}/probe/pause`);
+    t.mock.restoreAll();
+  }
+});
+
+test('aborted wake still attempts a bounded final pause with an independent signal', async () => {
+  const controller = new AbortController();
+  const steps = [() => standby(), () => { controller.abort(); return new Promise(() => {}); },
+    options => { assert.notEqual(options.signal, controller.signal); return standby(); }];
+  const outcome = await probeSandboxWake('key', controller.signal, {
+    fetcher: async (_, options) => steps.shift()(options),
+  });
+  assert.deepEqual(outcome, { result: 'sandbox_wake_transport', cleanup: 'confirmed' });
+  assert.equal(steps.length, 0);
+});
+
+test('a final pause that never responds fails on the cleanup budget', async () => {
+  const steps = [standby, started, () => new Promise(() => {})];
+  const result = await probeSandboxWake('key', AbortSignal.timeout(1000), {
+    fetcher: async () => steps.shift()(), cleanupMs: 10,
+  });
+  assert.deepEqual(result, { result: 'sandbox_wake_transport', cleanup: 'failed' });
 });
 
 test('routing, authentication, disabled state and rate limit fail closed', async () => {

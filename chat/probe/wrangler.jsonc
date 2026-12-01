@@ -12,6 +12,7 @@
   "vars": {
     "TELEMETRY_ENABLED": "true",
     "ENABLED": "true",
+    "SANDBOX_WAKE_ENABLED": "true",
     "DEADLINE_MS": "25000",
     "BROWSER_DEADLINE_MS": "55000"
   },
@@ -24,5 +25,5 @@
   // OWUI_E2E_TOKEN (normal session JWT for the dedicated probe account),
   // OPENROUTER_API_KEY (inference-only credential for /openrouter/basic),
   // BAYLEAF_API_KEY (dedicated sk-bayleaf- token for probe@bayleaf.dev and
-   // /api/recommended, /api/sealed and passive /api/sandbox; its OpenRouter key is capped at $1/day).
+  // /api/recommended, /api/sealed and sandbox probes; its OpenRouter key is capped at $1/day).
 }

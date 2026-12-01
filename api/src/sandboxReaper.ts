@@ -1,12 +1,10 @@
 import type { Bindings } from './types';
+import { PROBE_SANDBOX_OWNER } from './constants';
 import { revokeSandboxCredentials } from './sandboxCredentials';
 import { getV2Sandbox, listV2Sandboxes, v2Call, v2SandboxPath } from './daytonaV2';
 
 export const SANDBOX_REAPER_CRON = '17 8 * * *';
 const INACTIVITY_MS = 30 * 24 * 60 * 60 * 1000;
-// Only the exact deployment owner for the passive existence probe is exempt.
-const PROBE_SANDBOX_OWNER = 'probe@bayleaf.dev';
-
 /** Metadata only: never access Toolbox, wake compute, or refresh activity. */
 export async function reapInactiveSandboxes(env: Bindings, now = Date.now()) {
   const report = { scanned: 0, candidates: 0, deleted: 0, pending: 0, skipped: 0, failed: 0,

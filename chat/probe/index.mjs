@@ -10,9 +10,24 @@ export const DIRECT_MODEL = 'z-ai/glm-5.3-flash';
 export const API_MODEL = 'openrouter:deepseek/deepseek-v4.1-flash-1017';
 export const SEALED_MODEL = 'deepseek-v4-1-flash';
 export const SANDBOX_URL = 'https://api.bayleaf.dev/sandbox';
+const SANDBOX_WAKE_WORK_MS = 40000;
+const SANDBOX_WAKE_CLEANUP_MS = 12000;
 const SEALED_BASE = 'https://api.bayleaf.dev/sealed';
 const SEALED_REPO = 'tinfoilsh/confidential-model-router';
 const MAX_REPORT_BYTES = 64 * 1024;
+
+async function readSandboxJSON(reader, signal) {
+  const bytes = new Uint8Array(16384);
+  let length = 0;
+  while (true) {
+    const { done, value } = await bounded(() => reader.read(), signal);
+    if (done) break;
+    if (length + value.byteLength > bytes.length) throw new Error('size');
+    bytes.set(value, length);
+    length += value.byteLength;
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)));
+}
 
 /** Existence only. Never call Toolbox, wake, poke, create, or retry. */
 export async function probeSandbox(apiKey, signal, fetcher = fetch, timing = metrics()) {
@@ -29,19 +44,7 @@ export async function probeSandbox(apiKey, signal, fetcher = fetch, timing = met
         timing.fail(); return 'sandbox_protocol';
       }
       reader = response.body.getReader();
-      const chunks = [];
-      let length = 0;
-      while (true) {
-        const { done, value } = await bounded(() => reader.read(), signal);
-        if (done) break;
-        length += value.byteLength;
-        if (length > 16384) throw new Error('size');
-        chunks.push(value);
-      }
-      const bytes = new Uint8Array(length);
-      let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-      const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      const body = await readSandboxJSON(reader, signal);
       if (!body || typeof body !== 'object' || Array.isArray(body)
         || typeof body.state !== 'string' || !body.state.trim()) {
         timing.fail(); return 'sandbox_protocol';
@@ -62,6 +65,63 @@ export async function probeSandbox(apiKey, signal, fetcher = fetch, timing = met
     } catch { /* Preserve the content-free failure, never expose provider errors. */ }
     finally { reader?.releaseLock(); }
   }
+}
+
+async function sandboxWakeRequest(url, key, signal, fetcher, validate, id) {
+  let response, reader;
+  try {
+    response = await bounded(() => fetcher(url, {
+      method: 'POST', redirect: 'manual', cache: 'no-store', signal,
+      headers: { Authorization: `Bearer ${key}`, Accept: 'application/json',
+        ...(id ? { 'X-BayLeaf-Sandbox': id } : {}) },
+    }), signal);
+    if (response.status !== 200) return { result: `sandbox_wake_http_${response.status}` };
+    if (response.headers.get('content-type')?.split(';')[0].trim() !== 'application/json' || !response.body) {
+      return { result: 'sandbox_wake_protocol' };
+    }
+    reader = response.body.getReader();
+    const body = await readSandboxJSON(reader, signal);
+    return validate(body) ? { result: 'ok', id: body.id } : { result: 'sandbox_wake_protocol' };
+  } catch {
+    return { result: response ? 'sandbox_wake_protocol' : 'sandbox_wake_transport' };
+  } finally {
+    // Do not wait on cancellation beyond this phase's deadline. In particular
+    // a stalled work response must not eat into the independent final pause.
+    try {
+      await bounded(() => reader ? reader.cancel() : response?.body?.cancel(),
+        AbortSignal.any([signal, AbortSignal.timeout(1000)]));
+    } catch { /* Preserve the primary diagnostic. */ }
+    finally { reader?.releaseLock(); }
+  }
+}
+
+/** Pause → wake → pause, using only the synthetic owner's existing API key. */
+export async function probeSandboxWake(key, signal, {
+  fetcher = fetch, timing = metrics(), cleanupMs = SANDBOX_WAKE_CLEANUP_MS,
+  completeWork = () => {},
+} = {}) {
+  const phase = (name, action, budget, validate, id) => timing.phase(name, async () => {
+    const outcome = await sandboxWakeRequest(`${SANDBOX_URL}/probe/${action}`, key, budget, fetcher, validate, id);
+    if (outcome.result !== 'ok') timing.fail();
+    return outcome;
+  });
+  const isStandby = body => body?.state === 'paused' || body?.state === 'stopped';
+  const standby = await phase('standby', 'pause', signal,
+    body => isStandby(body) && typeof body.id === 'string' && !!body.id.trim());
+  if (standby.result !== 'ok') return { result: standby.result };
+  signal.throwIfAborted();
+
+  const wake = await phase('wake', 'wake', signal,
+    body => body?.id === standby.id && body.state === 'started' && body.poked === true, standby.id);
+  completeWork();
+  // Even on wake refusal or a lost response, ask for standby once on its own
+  // budget. The next poll also starts by requiring standby.
+  const cleanup = await phase('return_to_standby', 'pause', AbortSignal.timeout(cleanupMs),
+    body => isStandby(body) && body.id === standby.id, standby.id);
+  return {
+    result: wake.result !== 'ok' ? wake.result : cleanup.result,
+    cleanup: cleanup.result === 'ok' ? 'confirmed' : 'failed',
+  };
 }
 
 /** Preflight gzip expansion before the SDK repeats decompression internally.
@@ -784,7 +844,8 @@ export default {
     const url = new URL(request.url);
     const layer = { '/chat/basic': 'owui', '/chat/basic/e2e': 'browser',
       '/openrouter/basic': 'openrouter', '/api/recommended': 'api',
-      '/models/curated': 'catalog', '/api/sealed': 'sealed', '/api/sandbox': 'sandbox' }[url.pathname];
+      '/models/curated': 'catalog', '/api/sealed': 'sealed', '/api/sandbox': 'sandbox',
+      '/api/sandbox/wake': 'sandbox_wake' }[url.pathname];
     if (!layer || url.search) return respond(404, 'Not found');
     if (!['HEAD', 'GET'].includes(request.method)) {
       return respond(405, 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -821,14 +882,19 @@ export default {
     };
     timing.begin('configuration');
     if (env.ENABLED !== 'true') { timing.fail(); return finish(503, 'disabled'); }
-    const deadline = Number(layer === 'browser' ? (env.BROWSER_DEADLINE_MS ?? env.DEADLINE_MS) : env.DEADLINE_MS);
+    if (layer === 'sandbox_wake' && env.SANDBOX_WAKE_ENABLED !== 'true') {
+      timing.fail();
+      return finish(503, 'disabled');
+    }
+    const deadline = layer === 'sandbox_wake' ? SANDBOX_WAKE_WORK_MS
+      : Number(layer === 'browser' ? (env.BROWSER_DEADLINE_MS ?? env.DEADLINE_MS) : env.DEADLINE_MS);
     if (!Number.isInteger(deadline) || deadline < 1000 || deadline > 55000 || !env.LIMITER) {
       timing.fail();
       return finish(503, 'not_configured');
     }
     if ((layer === 'owui' && !env.OWUI_API_KEY) ||
         (layer === 'openrouter' && !env.OPENROUTER_API_KEY) ||
-        ((layer === 'api' || layer === 'sealed' || layer === 'sandbox') && !env.BAYLEAF_API_KEY) ||
+        (['api', 'sealed', 'sandbox', 'sandbox_wake'].includes(layer) && !env.BAYLEAF_API_KEY) ||
         (layer === 'browser' && (!env.OWUI_E2E_TOKEN || !env.BROWSER))) {      timing.fail();
       return finish(503, 'not_configured');
     }
@@ -853,6 +919,16 @@ export default {
         const outcome = await probeSandbox(env.BAYLEAF_API_KEY, controller.signal, fetch, timing);
         const result = timedOut ? 'deadline' : request.signal.aborted ? 'client_aborted' : outcome;
         return finish(result === 'ok' ? 200 : 503, result);
+      }
+      if (layer === 'sandbox_wake') {
+        // The work timer must not expire during an otherwise successful cleanup.
+        const running = probeSandboxWake(env.BAYLEAF_API_KEY, controller.signal, {
+          timing, completeWork: () => clearTimeout(timer),
+        });
+        ctx?.waitUntil(running.catch(() => {}));
+        const outcome = await running;
+        const result = timedOut ? 'deadline' : request.signal.aborted ? 'client_aborted' : outcome.result;
+        return finish(result === 'ok' ? 200 : 503, result, outcome);
       }
       if (layer === 'browser') {
         const running = probeBrowser(env.OWUI_E2E_TOKEN, env.BROWSER, controller.signal, { timing });
@@ -901,8 +977,8 @@ const telemetrySenders = new WeakMap();
 // Called only after the final timing snapshot. No new probe/inference work.
 function queueProbeTelemetry(env, ctx, report, startedAt) {
   try {
-    // New passive layer is UptimeRobot-only until telemetry policy is reviewed.
-    if (report.layer === 'sandbox') return;
+    // Sandbox layers are UptimeRobot-only until telemetry policy is reviewed.
+    if (report.layer === 'sandbox' || report.layer === 'sandbox_wake') return;
     if (env.TELEMETRY_ENABLED !== 'true' || !ctx?.waitUntil) return;
     let sender = telemetrySenders.get(env);
     if (!sender) {

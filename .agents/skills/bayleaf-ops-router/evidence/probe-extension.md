@@ -3,6 +3,26 @@
 Dated record of past runs of [`probe-extension.md`](../playbooks/probe-extension.md), newest first unless noted.
 Consult for diagnosis; current procedure lives in the linked file.
 
+- 2026-12-01 UTC: At operator direction, repurposed UptimeRobot `802945271`
+  from landing reachability to a daily authenticated Daytona wake with a
+  60-second timeout. Existing contact and historical stats were retained.
+  Verified the saved URL and Basic auth; pause/resume requested a fresh check.
+  Direct HEAD still returned 503 at `wake`, with standby confirmed. After
+  confirmation, UptimeRobot recorded `503 Service Unavailable`; alert delivery
+  and recovery remain unverified.
+
+- 2026-12-01 UTC: Deployed API `15e1f7aa` and Probe `5ffe2d04`. An initial
+  propagation window produced intermittent 404s. Anonymous GET/HEAD then
+  denied with 401; authenticated GET/HEAD returned 503 at `wake` with
+  confirmed standby. An independent Daytona resume of the verified fixture
+  returned HTTP 503 with a runner-capacity error; it remained paused.
+  No monitor changed; live recovery/alert delivery remain unverified.
+
+- 2026-11-30: Added a disabled active sandbox wake layer. Synthetic Daytona
+  runner refusal failed at `wake`; the deployed passive check still passed
+  authenticated GET/HEAD. Both dry-run bundles passed. Live wake, UptimeRobot
+  setup and alert delivery await rollout.
+
 - 2026-11-04: OWUI v0.13.0 browser failure at `typed` was a composer replacement
   race between visibility and focus, not selector renaming. Full-probe reproduction
   with a wrapped Puppeteer page isolated the failing operation; simplified paste

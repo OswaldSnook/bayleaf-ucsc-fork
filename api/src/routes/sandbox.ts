@@ -25,6 +25,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv, UserKeyRow } from '../types';
+import { PROBE_SANDBOX_OWNER } from '../constants';
 import { resolveAuth } from '../utils/auth';
 import { getSession } from '../utils/session';
 import {
@@ -633,6 +634,32 @@ sandboxRoutes.openapi(pokeRoute, async (c) => {
     return c.json({
       error: { message: 'Failed to poke sandbox.', code: 502 },
     }, 502);
+  }
+});
+
+// Operator-only canary: use the dedicated owner and never provision.
+sandboxRoutes.post('/probe/:action', async c => {
+  c.header('Cache-Control', 'no-store');
+  const action = c.req.param('action');
+  if (action !== 'pause' && action !== 'wake') return c.notFound();
+  const auth = await resolveAuth(c);
+  if (auth instanceof Response) return auth;
+  if (auth.credential !== 'key' || auth.userEmail !== PROBE_SANDBOX_OWNER) {
+    return c.json({ error: { message: 'Not found.', code: 404 } }, 404);
+  }
+  const id = c.req.header('X-BayLeaf-Sandbox');
+  if (action === 'wake' && !id) return c.json({ error: { message: 'Missing sandbox ID.', code: 400 } }, 400);
+  try {
+    const sandbox = await lookupOwnedV2Sandbox(PROBE_SANDBOX_OWNER, c.env, auth.userKeyRow?.daytona_sandbox_id);
+    if (!sandbox || (id && sandbox.id !== id)) throw new SandboxGoneError();
+    if (action === 'pause') return c.json(await standbySandbox(sandbox, 'pause', PROBE_SANDBOX_OWNER, c.env), 200);
+    if (sandbox.state !== 'paused' && sandbox.state !== 'stopped') throw new SandboxStateError();
+    await wakeOwnedSandbox(sandbox, PROBE_SANDBOX_OWNER, c.env);
+    return c.json({ id: sandbox.id, state: 'started', poked: true }, 200);
+  } catch (e) {
+    if (e instanceof SandboxGoneError) return c.json({ error: { message: 'No sandbox found.', code: 404 } }, 404);
+    if (e instanceof SandboxStateError) return c.json({ error: { message: 'Sandbox transition refused.', code: 409 } }, 409);
+    return c.json({ error: { message: 'Sandbox transition failed.', code: 502 } }, 502);
   }
 });
 

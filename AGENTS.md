@@ -193,6 +193,10 @@ The keyed inference layer does not test Campus Pass or the API's
 non-inference facets. A separate passive `/api/sandbox` existence probe is
 deployed/qualified (2026-10-27 Pacific), included on BayLeaf Status, and uses
 hourly HEAD polling without waking compute; it does not test runtime usability.
+The separate `/api/sandbox/wake` canary is deployed. It wakes the dedicated
+fixture from standby and confirms its return to standby. The initial production
+checks detected a runner-capacity refusal; successful wake and UptimeRobot
+alert delivery remain unverified. UptimeRobot monitor `802945271` polls daily.
 The browser's worst-case execution currently exceeds
 UptimeRobot's maximum timeout; see the probe guide before enabling alerts.
 

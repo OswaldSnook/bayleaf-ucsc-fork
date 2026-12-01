@@ -7,9 +7,10 @@ import { cleanupSynthetic, probeDetail, metrics } from './index.mjs';
 import { qualifySealedAttestation, qualifySealedHTTP } from './qualify-sealed.mjs';
 import { qualifySandboxHTTP } from './qualify-sandbox.mjs';
 
-if (process.argv.includes('--sandbox-only')) {
-  try { await qualifySandboxHTTP('http://127.0.0.1:8796', process.env.PROBE_PASSWORD); }
-  catch { console.log(JSON.stringify({ qualification: 'failed', layer: 'sandbox', worker_location: 'local' })); process.exitCode = 1; }
+const sandboxWake = process.argv.includes('--sandbox-wake-only');
+if (sandboxWake || process.argv.includes('--sandbox-only')) {
+  try { await qualifySandboxHTTP('http://127.0.0.1:8796', process.env.PROBE_PASSWORD, sandboxWake); }
+  catch { console.log(JSON.stringify({ qualification: 'failed', layer: sandboxWake ? 'sandbox_wake' : 'sandbox', worker_location: 'local' })); process.exitCode = 1; }
   process.exit(process.exitCode ?? 0);
 }
 

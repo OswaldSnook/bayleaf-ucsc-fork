@@ -7,9 +7,10 @@ import { cleanupSynthetic } from './index.mjs';
 import { qualifySealedAttestation, qualifySealedHTTP } from './qualify-sealed.mjs';
 import { qualifySandboxHTTP } from './qualify-sandbox.mjs';
 
-if (process.argv.includes('--sandbox-only')) {
-  try { await qualifySandboxHTTP(); }
-  catch { console.log(JSON.stringify({ qualification: 'failed', layer: 'sandbox' })); process.exitCode = 1; }
+const sandboxWake = process.argv.includes('--sandbox-wake-only');
+if (sandboxWake || process.argv.includes('--sandbox-only')) {
+  try { await qualifySandboxHTTP(undefined, undefined, sandboxWake); }
+  catch { console.log(JSON.stringify({ qualification: 'failed', layer: sandboxWake ? 'sandbox_wake' : 'sandbox' })); process.exitCode = 1; }
   process.exit(process.exitCode ?? 0);
 }
 

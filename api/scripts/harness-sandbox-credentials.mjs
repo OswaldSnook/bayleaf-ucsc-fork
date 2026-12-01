@@ -43,7 +43,7 @@ const bundle = await build({absWorkingDir:root,stdin:{resolveDir:root,contents:`
 const vault = new Map(), machines = new Map(), mounts = new Map();
 const one = 'sbx_one', other = 'sbx_other', v2Id = 'sbx_credential-fixture';
 const interruptedName = `BAYLEAF_SANDBOX_${'A'.repeat(32)}`;
-let failAttachment = false, loseCreateResponse = false, failDeletion = false;
+let failAttachment = false, loseCreateResponse = false, failDeletion = false, refuseWake = false;
 let minted = 0, discarded = 0, rejectInference = false, rejectSealed = false;
 const tinfoilDeleted = [];
 const standbyCalls = [];
@@ -77,7 +77,9 @@ const mf = new Miniflare(convertV4MiniflareOptions({workers:[{name:'credentials'
         if(!m)return new Response('',{status:404});
         if(sub===undefined)return Response.json(m);
         if(['pause','stop','resume','start'].includes(sub) && req.method==='POST'){
-          standbyCalls.push(sub);m.status={pause:'paused',stop:'stopped',resume:'running',start:'running'}[sub];return Response.json({});
+          standbyCalls.push(sub);
+          if (refuseWake && (sub === 'resume' || sub === 'start')) return new Response('runner capacity', { status: 503 });
+          m.status={pause:'paused',stop:'stopped',resume:'running',start:'running'}[sub];return Response.json({});
         }
         if(sub==='reset-idle-timer' && req.method==='POST'){standbyCalls.push(sub);return Response.json({});}
         const mount=mounts.get(m.id), etag=`"mount-${mount.revision}"`;
@@ -194,6 +196,31 @@ try{
     assert.equal((await req('/sandbox/poke',null,{},{Cookie:otherCookie,'X-Harness-Origin':'https://api.bayleaf.dev'})).status,404,'session wake never creates');
     m.status='stopped';
     m.status='stopped';delete m.persistent;
+  }
+  {
+    const owner = 'probe@bayleaf.dev', key = 'sk-bayleaf-probe-fixture', id = 'sbx_wake_probe';
+    const m = { ...machine(id, owner), status: 'running', persistent: true };
+    await db.prepare('INSERT INTO user_keys(email,bayleaf_token,daytona_sandbox_id,account_generation) VALUES(?,?,?,?)')
+      .bind(owner, key, id, owner).run();
+    const probe = (action, credential, pinned) => req(`/sandbox/probe/${action}`, credential, {},
+      pinned ? { 'X-BayLeaf-Sandbox': pinned } : {});
+    const initial = standbyCalls.length;
+    assert.equal((await probe('pause', ordinary)).status, 404);
+    assert.equal((await probe('pause', bearer)).status, 404);
+    assert.equal((await probe('wake', key, id)).status, 404, 'missing fixture never provisions');
+    machines.set(id, m);
+    assert.equal((await probe('wake', key)).status, 400);
+    assert.equal((await probe('wake', key, id)).status, 409, 'a warm machine is not a wake');
+    assert.equal((await probe('pause', key, other)).status, 404, 'cleanup cannot pause a replacement');
+    assert.equal(standbyCalls.length, initial);
+    assert.deepEqual(await ok(await probe('pause', key)), { id, state: 'paused', changed: true });
+    refuseWake = true;
+    assert.equal((await probe('wake', key, id)).status, 502, 'runner refusal is not green');
+    assert.equal(m.status, 'paused');
+    refuseWake = false;
+    assert.deepEqual(await ok(await probe('wake', key, id)), { id, state: 'started', poked: true });
+    assert.deepEqual(await ok(await probe('pause', key, id)), { id, state: 'paused', changed: true });
+    assert.deepEqual(standbyCalls.slice(initial), ['pause', 'resume', 'resume', 'reset-idle-timer', 'pause']);
   }
   const grant=await ok(await req('/grants',ordinary,{model:'test/open',expires_in:300}));
   // Sandbox agents mint app tokens with plain HTTP (SCOPES.md exposure decisions).
