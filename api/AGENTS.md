@@ -205,7 +205,9 @@ fixed-path route heals). This regressed once, in 277ed95, and is now guarded by
 management API to confirm the stored key is gone (404, `getKeyPresence`);
 present, disabled, or unknown refuses, so no upstream status code alone can
 mint budget. The Sealed relay cannot replay its body, so it
-heals without retrying, then asks the client to retry, because
+heals without retrying, and only on its fixed inference paths
+(`/v1/chat/completions`, `/v1/responses`, `/v1/decisions`; any other
+caller-chosen path relays the 401/403 unchanged), then asks the client to retry, because
 Sealed is the only consumer of Tinfoil credentials and would otherwise
 dead-end). OpenRouter heals only on 401: its 403 can mean a daily key cap was
 reached, and healing that would mint a fresh budget. Tinfoil heals on 401/403.

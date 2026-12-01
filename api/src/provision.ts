@@ -93,7 +93,7 @@ interface BackendSpec {
     secret: string;
     extra: Record<string, string>;
   } | null>;
-  /** Destroy the just-minted credential if this request loses the CAS race. */
+  /** Destroy a credential: the just-minted one on a lost CAS race, or the superseded one after a heal. */
   destroy(secret: string, extra: Record<string, string>, env: Bindings): Promise<boolean>;
 }
 
@@ -105,9 +105,9 @@ const BACKENDS: Record<BackendKind, BackendSpec> = {
       if (!created?.key) return null;
       return { secret: created.key, extra: { or_key_hash: created.hash } };
     },
-    // Deletion is by OpenRouter's opaque handle, not by the secret. Use the
-    // newly minted hash: the row still contains the old/absent value precisely
-    // because this request lost the compare-and-swap race.
+    // Deletion is by OpenRouter's opaque handle, not by the secret, so the
+    // caller passes the hash matching the secret being destroyed: the newly
+    // minted one on a lost race, the row's previous one after a heal.
     async destroy(_secret, extra, env) {
       return extra.or_key_hash ? deleteKey(extra.or_key_hash, env) : false;
     },
@@ -135,6 +135,27 @@ const BACKENDS: Record<BackendKind, BackendSpec> = {
     },
   },
 };
+
+/**
+ * Best-effort credential cleanup that never fails the caller. Both callers have
+ * already settled the row, so a provider error must not discard that result.
+ * The caught error is not logged: Tinfoil's delete URL carries the secret.
+ */
+async function destroyQuietly(
+  spec: BackendSpec,
+  secret: string,
+  extra: Record<string, string>,
+  env: Bindings,
+  what: string,
+): Promise<void> {
+  let destroyed = false;
+  try {
+    destroyed = await spec.destroy(secret, extra, env);
+  } catch {
+    // Fall through to the log line below.
+  }
+  if (!destroyed) console.log(`Could not destroy ${what}`);
+}
 
 /** The user's active (non-revoked) mapping row, or null if they have none. */
 export async function getActiveRow(email: string, env: Bindings): Promise<UserKeyRow | null> {
@@ -191,6 +212,17 @@ async function swapBackendKey(
   ).run();
 
   if (result.meta.changes === 1) {
+    // A heal supersedes `expected`; destroy it rather than leave it live. If the
+    // rejection was spurious (a valid key refused for some other reason), the
+    // old key would otherwise survive upstream with no row referencing it.
+    // Best effort: an OpenRouter heal only reaches here once the key is
+    // confirmed gone, and a failed Tinfoil delete leaves the prior orphan.
+    if (expected !== null) {
+      const previous = Object.fromEntries(
+        Object.keys(minted.extra).map((col) => [col, String(row[col as keyof UserKeyRow] ?? '')]),
+      );
+      await destroyQuietly(spec, expected, previous, env, `superseded ${kind} key for ${row.email}`);
+    }
     return { secret: minted.secret, row: { ...row, ...sets } as UserKeyRow };
   }
 
@@ -198,7 +230,7 @@ async function swapBackendKey(
   // key we just created is unreferenced, so destroy it before adopting whatever
   // is actually stored now.
   console.log(`Discarding redundant ${kind} key for ${row.email} (lost mint race or row revoked)`);
-  await spec.destroy(minted.secret, minted.extra, env);
+  await destroyQuietly(spec, minted.secret, minted.extra, env, `redundant ${kind} key for ${row.email}`);
 
   const authority = callerAuthority(row);
   const stored = await env.DB.prepare(`SELECT * FROM user_keys WHERE ${authority.sql}`)
