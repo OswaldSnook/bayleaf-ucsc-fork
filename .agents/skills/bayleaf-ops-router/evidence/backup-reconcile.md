@@ -3,6 +3,13 @@
 Dated record of past runs of [`backup-reconcile.md`](../playbooks/backup-reconcile.md), newest first unless noted.
 Consult for diagnosis; current procedure lives in the linked file.
 
+- 2026-12-01: Full private resource/config export and hidden-base read. The
+  2026-11-25 final config differs only in `subagents.enable` (`false` to
+  `true`) and `subagents.max_iterations` (`30` to `256`); the admin export
+  is unchanged. The v0.13.5 source does not read the exported
+  `subagents.background_enabled` key; it chooses dispatch mode by chat context.
+  Documented the effective behavior without copying private exports.
+
 - 2026-11-25 (OWUI v0.13.5): Full private pre/post pulls found only the intended
   builtin-tool keys and the new filter. Saving the model defaults form also wrote a
   hidden `video_generation: true`: diff the config after UI edits and ask. Known

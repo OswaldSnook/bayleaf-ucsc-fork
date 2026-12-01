@@ -252,7 +252,7 @@ stored in OWUI's admin settings, not in the app spec.
 
 ### Global Admin Settings
 
-Live persistent config and admin API values, last read back 2026-11-25. These
+Live persistent config and admin API values, last read back 2026-12-01. These
 live in OWUI's database, not in the resource backups.
 
 - Workspace Tools/Functions: creation and import are admin-only (default user
@@ -265,8 +265,12 @@ live in OWUI's database, not in the resource backups.
   default on but are inert while automations are off.
 - Comments: `comments.enable=false`; notification inbox:
   `notifications.enable=true`. Tool-call rounds use upstream's 1024 default.
-  Sub-agents are disabled, with saved limits of 20 concurrent, 20 async, 30
-  iterations and 30,000 output characters.
+- Sub-agents: `subagents.enable=true`, with up to 256 iterations per sub-agent.
+  Saved chats dispatch asynchronously and get a later reply when results
+  arrive; temporary chats, channels, folder sessions and automations wait for
+  the sub-agent in the current turn. OWUI v0.13.5 chooses the mode automatically
+  and does not read the exported `subagents.background_enabled` key. Limits are
+  20 foreground, 20 background and 30,000 output characters.
 - Sessions: 30-day JWT expiry, 90-day renewable session expiry.
 - Retrieval: `rag.top_k` and reranker `top_k` are 3, chunk size 1000, full-text
   threshold 50,000 characters (upstream's newer retrieval defaults do not apply).
