@@ -1,0 +1,13 @@
+context doc: 121209 tokens from 5 files
+[1] cold prefill of ~100K context
+  prompt_n=121247 cached=0 pp=4066 t/s (29.8s) | gen=54 tg=65.5 t/s | wall=30.7s
+[2] append-only follow-up (expect small prompt_n)
+  prompt_n=23 cached=121300 pp=126 t/s (0.2s) | gen=29 tg=64.2 t/s | wall=0.7s
+[3] another append + TG at ~100K depth
+  prompt_n=29 cached=121351 pp=152 t/s (0.2s) | gen=400 tg=65.8 t/s | wall=6.3s
+[4] interleaved short chat (other slot), then agent resumes
+  prompt_n=23 cached=0 pp=250 t/s (0.1s) | gen=40 tg=69.0 t/s | wall=0.7s
+  prompt_n=42 cached=121353 pp=194 t/s (0.2s) | gen=40 tg=65.5 t/s | wall=0.9s
+[5] tool call + reasoning smoke test
+  prompt_n=317 cached=0 pp=1318 t/s (0.2s) | gen=71 tg=69.0 t/s | wall=1.3s
+  reasoning chars: 176 | tool_calls: [{"type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Santa Cruz, CA\"}"}, "id": "ZKUJJ2IdFxg1u6jFmJGkjn3izck3PLv3"}] | content: 

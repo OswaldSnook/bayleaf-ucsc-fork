@@ -1,0 +1,46 @@
+context doc: 121204 tokens from 5 files
+[1] cold prefill of ~100K context
+  prompt_n=121242 cached=0 pp=767 t/s (158.1s) | gen=57 tg=28.9 t/s | wall=160.1s
+[2] append-only follow-up (expect small prompt_n)
+  prompt_n=23 cached=121298 pp=92 t/s (0.3s) | gen=32 tg=28.8 t/s | wall=1.4s
+[3] another append + TG at ~100K depth
+  prompt_n=29 cached=121352 pp=109 t/s (0.3s) | gen=297 tg=28.9 t/s | wall=10.6s
+[4] interleaved short chat (other slot), then agent resumes
+Traceback (most recent call last):
+  File "/workspace/cachetest.py", line 59, in <module>
+    chat([{"role": "user", "content": "Hi! What's a good name for a cat?"}], 40)
+  File "/workspace/cachetest.py", line 24, in chat
+    out, wall = post("/v1/chat/completions", body)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/cachetest.py", line 16, in post
+    with urllib.request.urlopen(req, timeout=1800) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 1348, in do_open
+    r = h.getresponse()
+        ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/http/client.py", line 1457, in getresponse
+    response.begin()
+  File "/usr/lib/python3.12/http/client.py", line 336, in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/http/client.py", line 305, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+http.client.RemoteDisconnected: Remote end closed connection without response
+--- server cache/checkpoint log lines ---
+4.20.434.335 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 1.000
+4.21.823.508 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 1.000

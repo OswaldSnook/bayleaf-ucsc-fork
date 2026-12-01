@@ -1,0 +1,5 @@
+memory.used [MiB], memory.total [MiB]
+84361 MiB, 97887 MiB
+               total        used        free      shared  buff/cache   available
+Mem:             124           6          28           0          91         118
+Swap:              0           0           0

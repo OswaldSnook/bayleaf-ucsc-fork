@@ -1,0 +1,18 @@
+context doc: 121204 tokens from 5 files
+[1] cold prefill of ~100K context
+  prompt_n=121242 cached=0 pp=759 t/s (159.7s) | gen=35 tg=19.3 t/s | wall=161.6s
+[2] append-only follow-up (expect small prompt_n)
+  prompt_n=23 cached=121276 pp=72 t/s (0.3s) | gen=23 tg=19.3 t/s | wall=1.5s
+[3] another append + TG at ~100K depth
+  prompt_n=29 cached=121321 pp=88 t/s (0.3s) | gen=118 tg=19.2 t/s | wall=6.5s
+[4] interleaved short chat (other slot), then agent resumes
+  prompt_n=23 cached=0 pp=110 t/s (0.2s) | gen=40 tg=19.9 t/s | wall=2.2s
+  prompt_n=42 cached=121323 pp=102 t/s (0.4s) | gen=40 tg=19.2 t/s | wall=2.5s
+[5] tool call + reasoning smoke test
+  prompt_n=317 cached=0 pp=434 t/s (0.7s) | gen=69 tg=20.0 t/s | wall=4.1s
+  reasoning chars: 174 | tool_calls: [{"type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Santa Cruz, CA\"}"}, "id": "Ol84VuWeZWYulVY21Qk5WHcyPsozCgED"}] | content: 
+--- server cache/checkpoint log lines ---
+1.42.518.034 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+4.27.084.862 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 1.000
+4.28.602.768 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 1.000
+4.37.245.794 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.999

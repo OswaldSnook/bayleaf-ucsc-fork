@@ -1,0 +1,10 @@
+q8_0 run 1: tg=29.8 t/s (n=200)
+q8_0 run 2: tg=31.5 t/s (n=200)
+q8_0 run 3: tg=31.7 t/s (n=200)
+q8_0 free: Mem:             121         110           7           0           5          10
+0.00.335.875 I srv    load_model: loading model '/workspace/models/qwen38/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf'
+f16 run 1: tg=28.5 t/s (n=200)
+f16 run 2: tg=31.4 t/s (n=200)
+f16 run 3: tg=31.5 t/s (n=200)
+f16 free: Mem:             121         111           6           0           5          10
+0.00.296.340 I srv    load_model: loading model '/workspace/models/qwen38/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf'
