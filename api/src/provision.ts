@@ -93,7 +93,7 @@ interface BackendSpec {
     secret: string;
     extra: Record<string, string>;
   } | null>;
-  /** Destroy the just-minted credential if this request loses the CAS race. */
+  /** Destroy a credential: the just-minted one on a lost CAS race, or the superseded one after a heal. */
   destroy(secret: string, extra: Record<string, string>, env: Bindings): Promise<boolean>;
 }
 
@@ -105,9 +105,9 @@ const BACKENDS: Record<BackendKind, BackendSpec> = {
       if (!created?.key) return null;
       return { secret: created.key, extra: { or_key_hash: created.hash } };
     },
-    // Deletion is by OpenRouter's opaque handle, not by the secret. Use the
-    // newly minted hash: the row still contains the old/absent value precisely
-    // because this request lost the compare-and-swap race.
+    // Deletion is by OpenRouter's opaque handle, not by the secret, so the
+    // caller passes the hash matching the secret being destroyed: the newly
+    // minted one on a lost race, the row's previous one after a heal.
     async destroy(_secret, extra, env) {
       return extra.or_key_hash ? deleteKey(extra.or_key_hash, env) : false;
     },
@@ -191,6 +191,19 @@ async function swapBackendKey(
   ).run();
 
   if (result.meta.changes === 1) {
+    // A heal supersedes `expected`; destroy it rather than leave it live. If the
+    // rejection was spurious (a valid key refused for some other reason), the
+    // old key would otherwise survive upstream with no row referencing it.
+    // Best effort: an OpenRouter heal only reaches here once the key is
+    // confirmed gone, and a failed Tinfoil delete leaves the prior orphan.
+    if (expected !== null) {
+      const previous = Object.fromEntries(
+        Object.keys(minted.extra).map((col) => [col, String(row[col as keyof UserKeyRow] ?? '')]),
+      );
+      if (!(await spec.destroy(expected, previous, env))) {
+        console.log(`Could not destroy superseded ${kind} key for ${row.email}`);
+      }
+    }
     return { secret: minted.secret, row: { ...row, ...sets } as UserKeyRow };
   }
 
