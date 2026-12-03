@@ -53,7 +53,7 @@ Write maths as LaTeX: `\( … \)` inline and `\[ … \]` on its own lines for di
 
 ## Interactive deck or quiz (only when asked)
 
-If the person asks for something interactive (flip cards, a scored quiz), reply with one self-contained `html` code block; it runs in the chat's sandbox. Copy the template below exactly and change only the JSON inside `<script type="application/json" id="data">`: a `title`, `cards` (front and back) and/or `questions` (`q`, `choices`, `answer` as the 0-based index of the right choice, `explain`). Keep the JSON valid and never write `</` inside it. Do not add other scripts or links.
+If the person asks for something interactive (flip cards, a scored quiz), reply with one self-contained `html` code block; it runs in the chat's sandbox. Copy the template below exactly and change only the JSON inside `<script type="application/json" id="data">`: a `title`, `cards` (front and back) and/or `questions` (`q`, `choices`, `answer` as the 0-based index of the right choice, `explain`). Keep the JSON valid, and write every `<` inside it as `\u003c` (`JSON.parse` turns it back), so text such as `<script>` or `<!--` cannot break the page. Do not add other scripts or links.
 
 ```html
 <!doctype html>
@@ -63,6 +63,7 @@ If the person asks for something interactive (flip cards, a scored quiz), reply 
 @media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1c221f;--line:#2e3632;--ink:#e8eeea;--mute:#9aa59f;--ok:#58C4DD;--no:#FC6255;--accent:#6fc296}}
 *{box-sizing:border-box}body{margin:0;padding:14px;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
 h1{font-size:16px;margin:0 0 10px}.mute{color:var(--mute);font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.grow{flex:1}
 .flip{width:100%;height:170px;perspective:900px;border:0;background:none;padding:0}
@@ -86,20 +87,22 @@ const el = (t, c, x) => { const n = document.createElement(t); if (c) n.classNam
 const btn = (x, f, c) => { const b = el('button', c, x); b.onclick = f; return b; };
 app.append(el('h1', '', D.title || 'Study'));
 if ((D.cards || []).length) {
-  let deck = D.cards.slice(), i = 0; const learn = new Set();
+  let deck = D.cards.slice(), i = 0; const learn = new Set(), rated = new Set();
   const box = el('div'), flip = el('button', 'flip'), inner = el('div', 'in'), f = el('div', 'face'), b = el('div', 'face back');
   inner.append(f, b); flip.append(inner); flip.onclick = () => flip.classList.toggle('on');
   const count = el('span', 'mute'), end = el('div', 'row');
   const show = () => { flip.classList.remove('on'); f.textContent = deck[i].front; b.textContent = deck[i].back; count.textContent = `${i + 1} / ${deck.length} · click the card to flip`; };
-  const rate = (k) => { if (k) learn.delete(deck[i]); else learn.add(deck[i]); if (i < deck.length - 1) { i++; show(); return; }
-    end.replaceChildren(el('strong', '', `${deck.length - learn.size} of ${deck.length} known`));
-    if (learn.size) end.append(btn(`Review ${learn.size} still learning`, () => { deck = [...learn]; learn.clear(); i = 0; end.replaceChildren(); show(); }, 'primary')); };
-  box.append(flip, el('div', 'row'), end); box.children[1].append(btn('‹', () => { i = (i + deck.length - 1) % deck.length; show(); }), count, el('span', 'grow'),
+  const rate = (k) => { end.replaceChildren(); rated.add(deck[i]); if (k) learn.delete(deck[i]); else learn.add(deck[i]); if (i < deck.length - 1) { i++; show(); return; }
+    const unrated = deck.filter((c) => !rated.has(c)), again = deck.filter((c) => learn.has(c) || !rated.has(c));
+    end.append(el('strong', '', `${deck.length - again.length} of ${deck.length} known` + (unrated.length ? ` · ${unrated.length} not rated yet` : '')));
+    if (again.length) end.append(btn(`Review ${again.length} more`, () => { deck = again; learn.clear(); rated.clear(); i = 0; end.replaceChildren(); show(); }, 'primary')); };
+  box.append(flip, el('div', 'row'), end); box.children[1].append(btn('‹', () => { end.replaceChildren(); i = (i + deck.length - 1) % deck.length; show(); }), count, el('span', 'grow'),
     btn('Still learning', () => rate(false)), btn('Know it', () => rate(true), 'primary'));
   app.append(box); show();
 }
 if ((D.questions || []).length) {
   let score = 0, done = 0; const total = D.questions.length, tally = el('p', 'mute', `0 / ${total} answered`);
+  const live = el('p', 'sr'); live.setAttribute('role', 'status'); app.append(live);
   D.questions.forEach((q, n) => {
     app.append(el('p', 'q', `${n + 1}. ${q.q}`)); const fb = el('p', 'fb');
     const bs = q.choices.map((c, k) => btn(`${'ABCDEF'[k]}. ${c}`, () => {
@@ -107,6 +110,7 @@ if ((D.questions || []).length) {
       if (k !== q.answer) bs[k].classList.add('wrong'); else score++; done++;
       fb.textContent = (k === q.answer ? 'Correct. ' : `Not quite: ${q.choices[q.answer]}. `) + (q.explain || '');
       tally.textContent = `${score} / ${total} correct` + (done < total ? ` · ${total - done} to go` : '');
+      live.textContent = `Question ${n + 1}: ${fb.textContent} ${tally.textContent}`;
     }, 'choice'));
     bs.forEach((x) => app.append(x)); app.append(fb);
   });
