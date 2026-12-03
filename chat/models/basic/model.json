@@ -66,7 +66,8 @@
       "web-search",
       "bayleaf-for-employees",
       "code-sandbox",
-      "offramp"
+      "offramp",
+      "study"
     ],
     "filterIds": [
       "basic_prompt_filter"

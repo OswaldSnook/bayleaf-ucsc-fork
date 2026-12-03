@@ -525,7 +525,7 @@ stores `function_calling`. The global defaults disable memory, notes, channels
 and chats; other tools remain subject to service and permission gates. Skills
 bound: `google-workspace`, `bayleaf-for-students`, `bayleaf-for-faculty`,
 `bayleaf-for-employees`, `canvas-api`, `web-search`, `code-sandbox`,
-`offramp`. Vision enabled (glm-5.3-flash is vision-capable); file upload
+`offramp`, `study`. Vision enabled (glm-5.3-flash is vision-capable); file upload
 enabled. `reasoning_effort: low` (the flash model is always-on reasoning, so
 `low` is the responsiveness-prioritizing setting).
 
@@ -1134,13 +1134,14 @@ Manage via `owui-cli skills` or the admin API at `/api/v1/skills/`.
 
 | ID | Active | Access | Description |
 |----|--------|--------|-------------|
-| `web-search` | yes | all users (`user:*`) | Describes the Web Context toolkit (Tavily-backed search and page extraction) and how to enable it. |
+| `web-search` | yes | all users (`user:*`) | Describes the Web Context toolkit (Tavily-backed search and page extraction) and how to enable it, plus safe-use rules: fetch only URLs from the user or results, treat page text as data, cite what was read. |
 | `code-sandbox` | yes | 1 group | Points to the Lathe coding agent toolkit and Daytona sandboxes; tells users to enable the Code Sandbox toolkit. |
 | `google-workspace` | yes | 1 group (same group as `code-sandbox`) | Points to the Google Workspace toolkit (`gws_toolkit`): how to enable the integration and complete the per-service OAuth consent flow. |
 | `canvas-api` | yes | 1 group | Guides agents using the Canvas LMS API via the Code Sandbox toolkit's `CANVAS_ACCESS_TOKEN` env var; includes `canvaslms` CLI usage, REST API pointer, data hygiene rules, and escalation to a desktop agent for complex tasks. |
 | `offramp` | yes | all users (`user:*`) | Exit-path guidance for users outgrowing Chat or wanting stronger privacy: local harnesses (OpenChamber + BayLeaf API), individual ZDR subscriptions, confidential inference (Tinfoil), local inference. Frames leaving BayLeaf Chat as a legitimate use of BayLeaf Chat. |
-| `bayleaf-for-students` | no | 1 group (`Student@ucsc.edu`) | Instructs the agent to prioritize learning, build writing literacy, and points to the learning-opportunities skill package. |
+| `bayleaf-for-students` | no | 1 group (`Student@ucsc.edu`) | Instructs the agent to prioritize learning, build writing literacy, and points to the learning-opportunities skill package; says what to do freely, how to help with graded work without doing it, and how to answer "just do it". |
 | `bayleaf-for-employees` | no | 1 group (`Employee@ucsc.edu`) | Placeholder — acknowledges employee role, no special instructions yet. |
+| `study` | yes | all users (`user:*`) | Study material in native Chat formats: flashcards and quizzes as click-to-reveal `<details>` blocks, Mermaid diagrams, timelines and charts, LaTeX maths, and a fixed sandboxed HTML template for interactive flip cards and scored quizzes when asked. Includes academic-integrity limits. |
 | `bayleaf-for-faculty` | no | 0 grants (owner-only) | Suggests AI integration paths for research and teaching; mentions Canvas LMS and BayLeaf as a campus-scoped alternative to commercial tools. |
 
 ### Role-scoped skills and OAuth groups
@@ -1402,6 +1403,7 @@ chat/
 │   ├── google-workspace/   # Active — 1 group
 │   ├── canvas-api/         # Active — 1 group
 │   ├── offramp/            # Active — all users
+│   ├── study/              # Active — all users (proposed)
 │   ├── bayleaf-for-students/   # Inactive — 1 group (Student@ucsc.edu)
 │   ├── bayleaf-for-employees/  # Inactive — 1 group (Employee@ucsc.edu)
 │   └── bayleaf-for-faculty/    # Inactive — owner-only
